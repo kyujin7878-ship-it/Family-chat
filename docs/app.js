@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.13";
+const VERSION = "1.14";
 const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -46,7 +46,7 @@ const member = id => S.members.find(m => m.id === id);
 const dm = id => [S.me.id, id].sort().join("_");
 const chats = () => [FAMILY, ...S.members.filter(m => m.id !== S.me.id).map(m => dm(m.id))];
 const other = chat => member(chat.split("_").find(i => i !== S.me.id));
-const title = chat => chat === FAMILY ? "우리 가족" : other(chat)?.name || "나간 가족";
+const title = chat => chat === FAMILY ? "단톡방" : other(chat)?.name || "나간 가족";
 const list = chat => S.msgs.get(chat) || [];
 const summary = m => m.kind === "image" ? (m.body || "사진") : m.kind === "video" ? (m.body || "동영상") : m.kind === "call" ? "음성통화" : m.body;
 const color = m => COLORS[((parseInt(m?.login?.slice(6)) || 1) - 1) % COLORS.length];
@@ -204,20 +204,20 @@ function shell() {
     h("button", { className: "callbar", hidden: true, onclick: () => Call.show(true) }),
     h("div", { className: "main" },
       h("section", { className: "side" }, h("header", {}, h("h1", {}, "채팅")), h("div", { className: "tip", hidden: true }), h("div", { className: "list" }),
-        h("nav", { className: "tabs" }, ...[["family", "user", "가족"], ["chats", "chat", "채팅"], ["more", "more", "더보기"]].map(([k, i, t]) => h("button", { "data-t": k, onclick: () => { if (k === "more") location.hash = "settings"; else { tab = k; renderList(); } } }, icon(i), h("span", {}, t), k === "chats" && h("em", { hidden: true }))))),
+        h("nav", { className: "tabs" }, ...[["family", "user", "가족"], ["chats", "chat", "채팅"], ["more", "more", "더보기"]].map(([k, i, t]) => h("button", { "data-t": k, onclick: () => { if (k === "more") location.hash = "settings"; else if (k === "chats") open1(FAMILY); else if (S.chat) location.hash = ""; } }, icon(i), h("span", {}, t), k !== "more" && h("em", { hidden: true }))))),
       h("section", { className: "room" })));
   showUpdate(); tip();
 }
 function typingText(chat) { const t = S.typing.get(chat); return t && Date.now() - t.t < 4000 && t.uid !== S.me.id ? (chat === FAMILY ? (member(t.uid)?.name || "") + " 입력 중…" : "입력 중…") : ""; }
-let tab = "chats";
 const open1 = c => { if (S.chat) location.replace("#" + c); else location.hash = c; };
 function profile(m) {
   const me = m.id === S.me.id, close = () => $(".sheetbg")?.remove();
   sheet(h("div", { className: "prof" }, avatar(null, m), h("b", {}, m.name), h("small", {}, me ? "나" : online(m.id) ? "접속 중" : "오프라인"),
     h("div", { className: "ctl" }, ...(me ? [["gear", "내 설정", () => { location.hash = "settings"; }]] : [["chat", "1:1 채팅", () => open1(dm(m.id))], ["phone", "음성통화", () => { open1(dm(m.id)); Call.start(dm(m.id)); }]]).map(([i, t, go]) => h("button", { onclick: () => { close(); go(); } }, h("span", { className: "cb" }, icon(i)), t)))));
 }
+const count = c => { const n = unread(c); return n > 0 && h("span", { className: "badge" + (muted(c) ? " off" : "") }, n > 99 ? "99+" : String(n)); };
 function familyList(L) {
-  const row = m => { const a = avatar(null, m); if (m.id !== S.me.id && online(m.id)) a.classList.add("on"); return h("button", { className: "row fam", onclick: () => profile(m) }, a, h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : online(m.id) ? "접속 중" : ""))); };
+  const row = m => { const a = avatar(null, m); if (m.id !== S.me.id && online(m.id)) a.classList.add("on"); return h("button", { className: "row fam", onclick: () => m.id !== S.me.id && unread(dm(m.id)) ? open1(dm(m.id)) : profile(m) }, a, h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : typingText(dm(m.id)) || (Call.active(dm(m.id)) ? "음성통화 중" : online(m.id) ? "접속 중" : ""))), m.id !== S.me.id && count(dm(m.id))); };
   // 늘 아빠·엄마·오빠·동생 순서로. 아직 안 들어온 가족도 자리를 보여 준다
   const all = cfg.family.map((name, i) => S.members.find(m => m.login === loginId(i)) || { id: "", name, login: loginId(i) });
   const wait = m => h("div", { className: "row fam wait" }, avatar(null, m), h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, "아직 안 들어왔어요")));
@@ -226,17 +226,10 @@ function familyList(L) {
 function renderList() {
   const L = $(".list"); if (!L || !S.me) return;
   const t = chats().reduce((a, c) => a + unread(c), 0); document.title = t ? `(${t}) 에이` : "에이"; navigator.setAppBadge?.(t).catch(() => { });
-  $(".side h1").textContent = tab === "family" ? `우리가족 - ${S.members.length}명` : "채팅"; document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.getAttribute("data-t") === tab)); const em = $(".tabs em"); em.hidden = !t; em.textContent = t > 99 ? "99+" : t;
-  if (tab === "family") return familyList(L);
-  const rows = chats().map(c => ({ c, m: list(c).at(-1) })).sort((a, b) => (b.m?.created_at || "").localeCompare(a.m?.created_at || "") || 0); // 대화가 없으면 가족방, 아빠, 엄마, 오빠, 동생 순서 그대로
-  L.replaceChildren(...rows.map(({ c, m }) => {
-    const n = unread(c), o = c === FAMILY ? null : other(c), av = avatar(c, o); if (o && online(o.id)) av.classList.add("on");
-    const live = Call.active(c), ty = typingText(c);
-    const text = ty || (live ? "음성통화 중" : m ? (m.author === S.me.id && m.kind !== "call" ? "나: " : c === FAMILY && m.kind !== "call" ? (member(m.author)?.name || "나간 가족") + ": " : "") + summary(m) : "아직 대화가 없어요");
-    return h("button", { className: "row" + (c === S.chat ? " sel" : ""), onclick: () => open1(c) }, av,
-      h("div", { className: "mid" }, h("div", { className: "l1" }, h("b", {}, title(c), c === FAMILY && h("i", { className: "cnt" }, String(S.members.length)), muted(c) && h("span", { className: "mu", title: "알림 꺼짐" }, icon("mute"))), m && h("time", {}, dayKey(m.created_at) === dayKey(new Date()) ? hm(m.created_at) : new Date(m.created_at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" }))),
-        h("div", { className: "l2" }, h("p", { style: ty || live ? { color: "var(--link)" } : {} }, text), n > 0 && h("span", { className: "badge" + (muted(c) ? " off" : "") }, n > 99 ? "99+" : String(n)))));
-  }));
+  $(".side h1").textContent = `우리가족 - ${S.members.length}명`; $(".tabs [data-t=family]").classList.add("on");
+  // 채팅 버튼에는 단톡방, 가족 버튼에는 1:1 대화의 안 읽은 수
+  const g = unread(FAMILY); for (const [k, n] of [["chats", g], ["family", t - g]]) { const e = $(`.tabs [data-t=${k}] em`); e.hidden = !n; e.textContent = n > 99 ? "99+" : n; }
+  familyList(L);
 }
 
 /* ---------- 대화방 ---------- */
@@ -584,7 +577,7 @@ let bannerT;
 function banner(m) { // 앱을 보는 중에 다른 방에서 온 메시지
   if (document.hidden || $(".phone")) return; const a = member(m.author); $(".note")?.remove();
   document.body.append(h("button", { className: "note", role: "status", onclick: () => { $(".note")?.remove(); goChat(m.chat); } }, avatar(null, a),
-    h("div", {}, h("b", {}, m.chat === FAMILY ? "우리 가족" : a?.name || ""), h("span", {}, (m.chat === FAMILY ? (a?.name || "") + ": " : "") + (N.preview ? summary(m) : "새 메시지")))));
+    h("div", {}, h("b", {}, m.chat === FAMILY ? "단톡방" : a?.name || ""), h("span", {}, (m.chat === FAMILY ? (a?.name || "") + ": " : "") + (N.preview ? summary(m) : "새 메시지")))));
   clearTimeout(bannerT); bannerT = setTimeout(() => $(".note")?.remove(), 4500);
 }
 function goChat(c) { if (S.chat || location.hash) location.replace("#" + c); else location.hash = c; }
@@ -649,7 +642,7 @@ function noticePage() {
   const sw = (k, t, s) => row(t, s, N[k], v => setN(k, v));
   document.body.append(h("div", { className: "ov set" }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }), h("h1", {}, "알림과 소리")), P));
   P.append(row("이 폰의 알림", "앱을 닫아 두어도 알려 줘요", on, async v => { if (v) await notifySetup(true); else { await pushOff(); ls.set("a-push", "off"); } route(); }),
-    h("h2", {}, "알림 받을 것"), sw("dm", "1:1 대화"), sw("group", "우리 가족 대화방"), sw("call", "음성통화"),
+    h("h2", {}, "알림 받을 것"), sw("dm", "1:1 대화"), sw("group", "단톡방"), sw("call", "음성통화"),
     h("h2", {}, "알림창"), sw("preview", "내용 미리보기", "끄면 ‘새 메시지’라고만 나와요"), sw("sound", "소리와 진동"),
     ...(AN ? [pick("msg", "메시지 알림음"), pick("call", "전화 벨소리")] : []),
     h("h2", {}, "앱을 보는 중"), sw("inSound", "소리"), sw("inVib", "진동"), sw("inBanner", "위쪽 배너"),

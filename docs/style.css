@@ -1,7 +1,8 @@
 :root{color-scheme:light dark;--blue:#1f7ebd;--head:light-dark(#f3faff,#13283a);--hink:light-dark(#22323d,#ecf2f7);--bg:light-dark(#fbfdff,#0f1f2d);--ink:light-dark(#1d272e,#edf2f5);--dim:light-dark(#707d87,#92a0aa);--line:light-dark(#dcebf5,#23394a);--sel:light-dark(#e6f4fc,#1c3a50);--wall:light-dark(#dff0fa,#0b1824);--in:light-dark(#fff,#1c3040);--out:light-dark(#bde3f9,#1d5a84);--tick:light-dark(#1f7ebd,#8fd0f5);--link:light-dark(#1769a3,#8fd0f5);--red:light-dark(#c8323c,#f0777d);--green:#3f9d6d}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;overflow:hidden;overscroll-behavior:none}
+@font-face{font-family:Jua;src:url(font.woff2) format("woff2");font-display:swap}
+body{font-synthesis:none;background:var(--bg);color:var(--ink);font:16px/1.4 Jua,system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;overflow:hidden;overscroll-behavior:none}
 button,input,textarea,select{font:inherit;color:inherit}
 button{border:0;background:none;padding:0;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}

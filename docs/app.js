@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.50";
+const VERSION = "1.51";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -200,7 +200,7 @@ function openChans() {
 }
 function track(c) { S.chans.get(c)?.track({ uid: S.me.id, call: Call.cur?.chat === c ? { id: Call.cur.id, at: Call.cur.at, by: Call.cur.by, mute: Call.cur.mute } : null }); }
 const lastOther = chat => { const l = list(chat); for (let i = l.length - 1; i >= 0; i--) if (l[i].author !== S.me.id) return l[i]; };
-function unread(chat) { const at = Date.parse(S.reads.get(chat + S.me.id) || 0); return list(chat).filter(m => m.author !== S.me.id && !m.state && Date.parse(m.created_at) > at).length; }
+function unread(chat) { const at = Date.parse(S.reads.get(chat + S.me.id) || 0); return list(chat).filter(m => m.author !== S.me.id && !m.state && !(m.kind === "call" && m.meta?.to && m.meta.to !== S.me.id) && Date.parse(m.created_at) > at).length; } // 남들끼리 한 전화는 안 읽은 수에 넣지 않는다
 function markRead() {
   const c = S.chat; if (!c || document.hidden) return; const m = lastOther(c);
   if (!m || Date.parse(m.created_at) <= Date.parse(S.reads.get(c + S.me.id) || 0)) return;
@@ -335,7 +335,7 @@ function renderMsgs() {
 const span = s => { const H = Math.floor(s / 3600), M = Math.floor(s % 3600 / 60); return s < 60 ? s + "초" : (H ? H + "시간" + (M ? " " : "") : "") + (M ? M + "분" : ""); };
 function arrow() { const d = document.createElement("i"); d.className = "arw"; d.setAttribute("role", "img"); d.setAttribute("aria-label", "에서"); d.innerHTML = '<svg viewBox="0 3 52 26"><path d="M3 19c5-6 10-6 14-1s9 5 13 0 8-5 16-2"/><path d="M40.500 9.500l6.500 6.700-8.500 3.800"/></svg>'; return d; }
 function callNote(m) { // 오빠 → 동생 보이스톡 30분
-  const to = m.chat === FAMILY ? "모두" : member(m.chat.split("_").find(i => i !== m.author))?.name || "나간 가족";
+  const to = m.meta.to ? member(m.meta.to)?.name || "나간 가족" : m.chat === FAMILY ? "모두" : member(m.chat.split("_").find(i => i !== m.author))?.name || "나간 가족";
   return h("div", { className: "bub" }, h("div", { className: "cn" }, h("b", {}, member(m.author)?.name || "나간 가족"), arrow(), h("b", {}, to)), h("div", { className: "cd" }, icon("phone"), "보이스톡 " + (m.meta.dur ? span(m.meta.dur) : "부재중")));
 }
 function bubble(m, first, r, last) {
@@ -405,12 +405,12 @@ function sheet(...kids) { $(".sheetbg")?.remove(); const o = h("div", { classNam
 const item = (i, t, on, red) => h("button", { className: "it" + (red ? " red" : ""), onclick: () => { $(".sheetbg")?.remove(); on(); } }, icon(i), t);
 function askDel(m) {
   ask(m.kind === "call" ? "전화 기록을 삭제할까요?" : "모두에게서 삭제할까요?", "가족 모두의 대화에서 사라지고 되돌릴 수 없어요.", "삭제", async () => {
-    const { error } = await sb.from("messages").delete().eq("id", m.id); if (error) return toast("삭제하지 못했어요."); drop(m.id); if (m.path) sb.storage.from("media").remove([m.path]);
+    const { data, error } = await sb.from("messages").delete().eq("id", m.id).select("id"); if (error || !data?.length) return toast("삭제하지 못했어요."); drop(m.id); if (m.path) sb.storage.from("media").remove([m.path]);
   });
 }
 function msgMenu(m) {
   if (m.state === "sending") return;
-  if (m.kind === "call") return sheet(m.author === S.me.id && item("trash", "삭제", () => askDel(m), true), item("phone", "전화 걸기", () => m.chat === FAMILY ? callMenu() : Call.start(m.chat)));
+  if (m.kind === "call") return sheet(m.author === S.me.id && item("trash", "삭제", () => askDel(m), true), item("phone", "전화 걸기", () => { const o = m.chat !== FAMILY ? other(m.chat)?.id : m.author === S.me.id ? m.meta.to : m.meta.to === S.me.id ? m.author : null; o && member(o) ? Call.start(dm(o)) : callMenu(); }));
   if (m.state === "fail") return sheet(item("send", "다시 보내기", () => resend(m)), item("trash", "지우기", () => drop(m.id), true));
   sheet(
     m.author === S.me.id && m.body && item("pen", "수정", () => startEdit(m)),
@@ -594,7 +594,7 @@ const Call = {
     const k = this.cur; if (!k) return; const left = this.peers(k.chat, k.id).length;
     this.cur = null; AN?.callEnd(); if (!left) fn("unring", { chat: k.chat }).catch(() => { }); clearInterval(this.timer); this.wl?.release().catch(() => { }); for (const x of k.pcs.values()) { x.pc.onconnectionstatechange = null; x.pc.close(); if (x.audio) x.audio.srcObject = null; }
     k.mic.getTracks().forEach(t => t.stop()); this.dismissed.add(k.id); track(k.chat); $(".phone")?.remove(); $(".callbar").hidden = true; headSub(); renderList(); if (msg) toast(msg);
-    if (!left) await sb.from("messages").insert({ id: k.id, chat: k.chat, kind: "call", meta: { by: k.by, dur: k.since ? Math.max(1, Math.round(((k.alone || Date.now()) - k.since) / 1000)) : 0 } });
+    if (!left) await sb.from("messages").insert({ id: k.id, chat: FAMILY, kind: "call", meta: { by: k.by, ...(k.chat === FAMILY ? {} : { to: k.chat.split("_").find(i => i !== k.by) }), dur: k.since ? Math.max(1, Math.round(((k.alone || Date.now()) - k.since) / 1000)) : 0 } });
   },
   decline() { const r = this.ringing; if (!r) return; this.dismissed.add(r.id); S.chans.get(r.chat).send({ type: "broadcast", event: "decline", payload: { call: r.id, uid: S.me.id } }); this.stopRing(); },
   declined(c, p) { if (p.uid === S.me.id) { this.dismissed.add(p.call); if (this.ringing?.id === p.call) this.stopRing(); } else if (this.cur?.id === p.call && c !== FAMILY && !this.cur.since) this.leave("지금 받을 수 없대요."); },

@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.9";
+const VERSION = "1.10";
 const COLORS = ["#b8687f", "#7f8f6a", "#8a75a8", "#c08a5e", "#5f8a9a", "#a86a94"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -676,7 +676,7 @@ addEventListener("resize", () => { if ($(".snow")) Snow.size(); });
 let reg;
 function showUpdate() { if (S.upd && !$(".upd")) document.body.append(h("button", { className: "upd", onclick: doUpdate }, icon("save"), h("span", {}, "업데이트"))); } // 로그인 화면에서도 보이도록 화면 맨 위에 띄운다
 async function checkUpdate() { try { await reg?.update(); const w = reg?.installing; if (w) await new Promise(r => { w.addEventListener("statechange", () => /installed|redundant/.test(w.state) && r()); setTimeout(r, 15000); }); } catch { } mark(); }
-function mark() { if (reg?.waiting && navigator.serviceWorker.controller) { const first = !S.upd; S.upd = true; showUpdate(); if (first) { toast("새 버전이 나왔어요. 아래 버튼을 눌러 주세요."); announce(); } } }
+function mark() { if (reg?.waiting && navigator.serviceWorker.controller) { const first = !S.upd; S.upd = true; showUpdate(); if (first) { toast(S.chat ? "새 버전이 나왔어요. 메인 화면에서 업데이트해 주세요." : "새 버전이 나왔어요. 아래 버튼을 눌러 주세요."); announce(); } } }
 function doUpdate() {
   if (Call.cur) return toast("통화가 끝난 뒤 업데이트해 주세요.");
   if (S.apk && !reg?.waiting) return AN.openApk();

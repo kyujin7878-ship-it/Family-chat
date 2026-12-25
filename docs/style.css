@@ -160,3 +160,4 @@ select.in{appearance:none;background:url("data:image/svg+xml,%3Csvg xmlns='http:
 .in,select.in{background-color:light-dark(#ffffff99,#ffffff12)}.fld{border:1px solid var(--edge)}
 .cb{border:1px solid #ffffff40}.down{background:light-dark(#ffffffcc,#33202acc)}
 @media(prefers-reduced-transparency:reduce){:root{--glass:var(--head);--blur:none}.bub{background:var(--in)}.me .bub{background:var(--out)}.sheet,.note{background:var(--bg)}}
+.how{margin:4px 22px 14px;padding-left:22px;display:grid;gap:10px;line-height:1.5}

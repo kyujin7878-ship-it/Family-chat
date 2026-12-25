@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.42";
+const VERSION = "1.43";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -804,15 +804,20 @@ addEventListener("resize", () => { if ($(".snow")) Snow.size(); });
 
 /* ---------- 업데이트: 새 버전이 올라오면 하단 버튼 표시 ---------- */
 let reg;
-function showUpdate() { if (S.upd && !$(".upd")) document.body.append(h("button", { className: "upd", onclick: doUpdate }, h("i", {}, icon("save")), h("span", {}, "업데이트"))); } // 로그인 화면에서도 보이도록 화면 맨 위에 띄운다
+function showUpdate() { if (S.upd && !$(".upd")) document.body.append(h("button", { className: "upd", onclick: doUpdate }, h("i", {}, icon("save")), h("span", {}, S.apk && !reg?.waiting ? "새 앱 설치" : "업데이트"))); } // 로그인 화면에서도 보이도록 화면 맨 위에 띄운다
 async function checkUpdate() { try { await reg?.update(); const w = reg?.installing; if (w) await new Promise(r => { w.addEventListener("statechange", () => /installed|redundant/.test(w.state) && r()); setTimeout(r, 15000); }); } catch { } mark(); }
 function mark() { if (reg?.waiting && navigator.serviceWorker.controller) { const first = !S.upd; S.upd = true; showUpdate(); if (first) { toast($(".set") ? "새 버전이 나왔어요. 가족 화면에서 업데이트해 주세요." : "새 버전이 나왔어요. 아래 버튼을 눌러 주세요."); announce(); } } }
+function apkGuide() { // 설치 파일을 새로 깔아야 할 때만. 서명이 다른 예전 앱(2, 4)은 지우고 깔아야 한다
+  const redo = [2, 4].includes(AN.version()), later = () => { ls.set("a-apklater", String(Date.now())); $(".sheetbg")?.remove(); $(".upd")?.remove(); S.apk = false; S.upd = !!reg?.waiting; showUpdate(); };
+  sheet(h("h2", {}, "새 앱을 한 번만 설치해 주세요"), h("ol", { className: "how" }, ...(redo ? ["아래 ‘새 앱 받기’를 눌러 파일을 받으세요.", "받은 뒤 지금 쓰는 이 앱을 지우세요. 대화는 지워지지 않아요.", "‘내 파일’의 다운로드에서 A.apk를 눌러 설치하고 다시 로그인하세요."] : ["아래 ‘새 앱 받기’를 눌러 파일을 받으세요.", "다 받으면 파일을 눌러 설치하세요. 이 앱은 지우지 않아도 돼요."]).map(t => h("li", {}, t))),
+    h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: later }, "나중에"), h("button", { className: "btn", onclick: () => { later(); AN.openApk(); } }, "새 앱 받기")));
+}
 function doUpdate() {
   if (Call.cur) return toast("통화가 끝난 뒤 업데이트해 주세요.");
-  if (S.apk && !reg?.waiting) return AN.openApk();
+  if (S.apk && !reg?.waiting) return apkGuide();
   $(".upd").classList.add("busy"); $(".upd span").textContent = "업데이트 중…"; navigator.serviceWorker.addEventListener("controllerchange", () => location.reload()); if (reg?.waiting) reg.waiting.postMessage("update"); else location.reload();
 }
-async function announce() { try { if (S.me) { const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json(); if (AN && v.apk > AN.version()) { S.apk = true; S.upd = true; showUpdate(); } await fn("announce", { version: v.version }); } } catch { } }
+async function announce() { try { if (S.me) { const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json(); if (AN && v.apk > AN.version() && Date.now() - (ls.get("a-apklater") || 0) > 86400000) { S.apk = true; S.upd = true; showUpdate(); } await fn("announce", { version: v.version }); } } catch { } }
 async function setupSW() {
   if (!("serviceWorker" in navigator)) return;
   try { reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }); } catch { return; }

@@ -90,8 +90,8 @@ public class MainActivity extends Activity {
     /** 웹 화면에서 부르는 폰 기능. 우리 주소의 화면만 이 창에 열린다 */
     class Bridge {
         @JavascriptInterface public int version() { return BuildConfig.VERSION_CODE; }
-        @JavascriptInterface public void firebase(String v) { if (v == null || v.length() > 2000 || v.equals(App.prefs(MainActivity.this).getString("fb", ""))) return; App.prefs(MainActivity.this).edit().putString("fb", v).commit(); runOnUiThread(() -> App.firebase(MainActivity.this)); }
-        @JavascriptInterface public String token() { return App.prefs(MainActivity.this).getString("fcm", ""); }
+        @JavascriptInterface public void pushKey(String k) { if (k != null && k.matches("[A-Za-z0-9_-]{87}=?")) runOnUiThread(() -> App.register(getApplicationContext(), k.substring(0, 87))); }
+        @JavascriptInterface public String token() { return App.prefs(MainActivity.this).getString("sub", ""); }
         @JavascriptInterface public void setKey(String k) { App.prefs(MainActivity.this).edit().putString("key", k).apply(); }
         @JavascriptInterface public boolean notifyOn() { return NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled(); }
         @JavascriptInterface public void askNotify() { runOnUiThread(() -> { if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1); else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())); }); }

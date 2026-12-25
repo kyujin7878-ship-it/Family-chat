@@ -13,9 +13,29 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.11.1" }
       - run: cd android && gradle --no-daemon :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        with: { name: unsigned, path: android/app/build/outputs/apk/release/app-release-unsigned.apk }
       # 서명 전 파일을 unsigned 가지에 둔다. 서명은 열쇠를 가진 곳에서만 한다
       - run: |
           mkdir out && cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/unsigned.apk
           cp "$(ls -d $ANDROID_HOME/build-tools/3[45]* | tail -1)/lib/apksigner.jar" out/
           cd out && git init -q -b unsigned && git add . && git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "$GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" unsigned
+  push:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/download-artifact@v4
+        with: { name: unsigned }
+      # 시험용 임시 열쇠로만 서명한다
+      - run: |
+          keytool -genkeypair -keystore t.jks -storepass testtest -alias t -keyalg RSA -validity 9 -dname CN=t
+          $(ls -d $ANDROID_HOME/build-tools/3[45]* | tail -1)/apksigner sign --ks t.jks --ks-pass pass:testtest --out test.apk app-release-unsigned.apk
+          npm i --no-save web-push@3.6.7
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, target: google_apis, arch: x86_64, disable-animations: true, script: bash android/push.sh }

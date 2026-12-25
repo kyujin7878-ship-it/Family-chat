@@ -3,8 +3,7 @@ package kr.family.a;
 import android.app.*;
 import android.content.*;
 import android.media.*;
-import com.google.firebase.*;
-import com.google.firebase.messaging.FirebaseMessaging;
+import org.unifiedpush.android.connector.UnifiedPush;
 
 public class App extends Application {
     static final String LIVE = "live";
@@ -17,7 +16,6 @@ public class App extends Application {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(LIVE, "통화 중", NotificationManager.IMPORTANCE_LOW));
         channel(this, false); channel(this, true);
-        firebase(this);
     }
 
     /** 앱의 알림 설정(소리·진동·팝업·알림음)대로 알림 통로를 만든다. 안드로이드는 한 번 만든 통로를 못 고치므로 바뀌면 새로 만든다 */
@@ -34,14 +32,9 @@ public class App extends Application {
     /** 고른 소리. 고르지 않았으면 폰의 기본 알림음과 벨소리, "none" 이면 소리 없음 */
     static android.net.Uri sound(Context c, boolean call) { String v = prefs(c).getString(call ? "snd_call" : "snd_msg", ""); return v.equals("none") ? null : v.isEmpty() ? (call ? android.provider.Settings.System.DEFAULT_RINGTONE_URI : android.provider.Settings.System.DEFAULT_NOTIFICATION_URI) : android.net.Uri.parse(v); }
 
-    /** 알림 연결 정보는 앱 화면(config.js)에서 받아 기억한다. 그래서 바뀌어도 APK 를 다시 깔 필요가 없다 */
-    static void firebase(Context c) {
-        try {
-            String v = prefs(c).getString("fb", ""); if (v.isEmpty()) return; org.json.JSONObject o = new org.json.JSONObject(v);
-            for (FirebaseApp a : FirebaseApp.getApps(c)) if (a.getName().equals(FirebaseApp.DEFAULT_APP_NAME)) { if (a.getOptions().getApplicationId().equals(o.getString("appId"))) { token(c); return; } a.delete(); }
-            FirebaseApp.initializeApp(c.getApplicationContext(), new FirebaseOptions.Builder().setProjectId(o.getString("projectId")).setApplicationId(o.getString("appId")).setApiKey(o.getString("apiKey")).setGcmSenderId(o.getString("messagingSenderId")).build());
-            token(c);
-        } catch (Exception e) { android.util.Log.w("A", "firebase", e); }
+    /** 폰의 구글 서비스에 직접 등록해 푸시를 받는다. 서버의 공개 열쇠(VAPID)만 있으면 되고 구글 계정 설정이 필요 없다 */
+    static void register(Context c, String vapid) {
+        SharedPreferences p = prefs(c); boolean fresh = vapid.equals(p.getString("vapid", "")) && !p.getString("sub", "").isEmpty() && System.currentTimeMillis() - p.getLong("reg", 0) < 86400000L; if (fresh) return;
+        try { UnifiedPush.saveDistributor(c, c.getPackageName()); UnifiedPush.register(c, "default", null, vapid); p.edit().putString("vapid", vapid).putLong("reg", System.currentTimeMillis()).apply(); } catch (Exception e) { android.util.Log.w("A", "push", e); }
     }
-    private static void token(Context c) { FirebaseMessaging.getInstance().getToken().addOnSuccessListener(t -> { prefs(c).edit().putString("fcm", t).apply(); MainActivity.js("window.onFcmToken&&onFcmToken()"); }); }
 }

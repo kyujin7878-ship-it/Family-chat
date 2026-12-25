@@ -20,23 +20,6 @@ async function vapid() {
   }
   return JSON.parse(v!);
 }
-// 안드로이드 앱(APK)으로 보내는 길: 구글 FCM
-let gtok = { v: "", exp: 0 };
-async function google() {
-  const sa = JSON.parse(env("FCM_SA")); if (gtok.exp > Date.now()) return { sa, t: gtok.v };
-  const u8 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), e = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  const now = Math.floor(Date.now() / 1000), te = new TextEncoder();
-  const head = e(te.encode('{"alg":"RS256","typ":"JWT"}')) + "." + e(te.encode(JSON.stringify({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud: sa.token_uri, iat: now, exp: now + 3600 })));
-  const key = await crypto.subtle.importKey("pkcs8", u8(sa.private_key.replace(/-----[^-]+-----|\s/g, "")), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
-  const r = await fetch(sa.token_uri, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: head + "." + e(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, te.encode(head))) }) });
-  const j = await r.json(); if (!j.access_token) throw new Error("fcm auth"); gtok = { v: j.access_token, exp: Date.now() + 3000000 }; return { sa, t: gtok.v };
-}
-async function fcm(s: any, p: Record<string, unknown>, ttl: number) {
-  const { sa, t } = await google(), data: Record<string, string> = {}; for (const [k, v] of Object.entries(p)) if (v != null) data[k] = String(v);
-  const x = await fetch(`${env("FCM_BASE") || "https://fcm.googleapis.com"}/v1/projects/${sa.project_id}/messages:send`, { method: "POST", headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify({ message: { token: s.sub.fcm, data, android: { priority: "HIGH", ttl: ttl + "s" } } }) });
-  if (x.status === 404 || (x.status === 400 && /registration token/i.test(await x.text()))) await db.from("push_subs").delete().eq("endpoint", s.endpoint);
-  return x.ok ? 1 : 0;
-}
 async function push(to: string[], payload: Record<string, unknown>, ttl = 2419200) {
   if (!to.length) return 0;
   const k = await vapid();
@@ -44,14 +27,13 @@ async function push(to: string[], payload: Record<string, unknown>, ttl = 241920
   const r = await Promise.all((data || []).map(async (s: any) => {
     try {
       // 폰마다 정한 알림 설정을 여기서 지킨다
-      const f = s.prefs || {}, p: Record<string, unknown> = { ...payload, silent: f.sound === false };
+      const f = s.prefs || {}, p: Record<string, unknown> = { ...payload, silent: f.sound === false, t: Date.now() };
       if (p.type === "call" && f.call === false) return 0;
       if (p.type === "msg") {
         if (f[p.chat === "family" ? "group" : "dm"] === false || Number(f.mute?.[p.chat as string] || 0) > Date.now()) return 0;
         if (f.preview === false) { p.body = "새 메시지"; delete p.c; }
       }
-      if (s.sub.fcm) return await fcm(s, p, ttl);
-      if (p.type === "unring") return 0;
+      if (p.type === "unring" && !s.sub.native) return 0;
       const d = webpush.generateRequestDetails(s.sub, JSON.stringify(p), {
         TTL: ttl, urgency: "high", vapidDetails: { subject: "mailto:admin@a-messenger.invalid", publicKey: k.publicKey, privateKey: k.privateKey },
       });
@@ -105,7 +87,7 @@ export async function handle(req: Request) {
       case "vapid": return out({ key: (await vapid()).publicKey });
       case "subscribe": {
         const ep = String(b.sub?.endpoint || "");
-        if (!ep.startsWith("https://") && !(ep.startsWith("fcm:") && ep === "fcm:" + b.sub.fcm)) return out({ error: "알림 주소가 올바르지 않아요." });
+        if (!ep.startsWith("https://") || !b.sub?.keys?.p256dh) return out({ error: "알림 주소가 올바르지 않아요." });
         const { error } = await db.from("push_subs").upsert({ endpoint: ep, member: me.id, sub: b.sub, prefs: b.prefs && typeof b.prefs === "object" ? b.prefs : {} });
         return out(error ? { error: error.message } : { ok: true });
       }
@@ -114,11 +96,11 @@ export async function handle(req: Request) {
         const { data: m } = await db.from("messages").select("*").eq("id", String(b.id)).maybeSingle();
         if (!m || m.author !== me.id) return out({ error: "없는 메시지예요." });
         // 내용은 암호문이라 서버도 모른다. 폰의 알림 처리기가 풀어서 보여 준다
-        return out({ sent: await push(others(m.chat), { type: "msg", chat: m.chat, id: m.id, author: me.id, name: me.name, title: m.chat === "family" ? "우리 가족" : me.name, body: m.chat === "family" ? me.name + ": 새 메시지" : "새 메시지", ...(m.body.length < 2800 ? { c: m.body } : {}) }) });
+        return out({ sent: await push(others(m.chat), { type: "msg", chat: m.chat, id: m.id, author: me.id, name: me.name, title: m.chat === "family" ? "단톡방" : me.name, body: m.chat === "family" ? me.name + ": 새 메시지" : "새 메시지", ...(m.body.length < 2800 ? { c: m.body } : {}) }) });
       }
       case "ring": {
         const chat = String(b.chat); if (!mine(chat)) return out({ error: "권한이 없어요." });
-        return out({ sent: await push(others(chat), { type: "call", chat, title: me.name + "님의 음성통화", body: chat === "family" ? "우리 가족 통화 · 눌러서 받기" : "눌러서 받기" }, 45) });
+        return out({ sent: await push(others(chat), { type: "call", chat, title: me.name + "님의 음성통화", body: chat === "family" ? "단톡방 통화 · 눌러서 받기" : "눌러서 받기" }, 45) });
       }
       case "unring": {
         const chat = String(b.chat); if (!mine(chat)) return out({ error: "권한이 없어요." });

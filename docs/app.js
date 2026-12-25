@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.38";
+const VERSION = "1.39";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -207,7 +207,7 @@ function markRead() {
   navigator.serviceWorker?.ready.then(r => r.getNotifications({ tag: "msg" + c })).then(n => n?.forEach(x => x.close())).catch(() => { });
 }
 // 아직 안 읽은 사람 수 (말풍선 옆 숫자)
-const left = m => m.kind === "call" || m.state ? 0 : (m.chat === FAMILY ? S.members : S.members.filter(o => m.chat.includes(o.id))).filter(o => o.id !== m.author && Date.parse(S.reads.get(m.chat + o.id) || 0) < Date.parse(m.created_at)).length;
+const left = m => m.kind === "call" || m.state ? 0 : (m.chat === FAMILY ? S.members : S.members.filter(o => m.chat.includes(o.id))).filter(o => o.id !== m.author && Date.parse(S.reads.get(m.chat + o.id) || 0) < Date.parse(m.created_at)).length + (m.chat === FAMILY ? Math.max(0, cfg.family.length - S.members.length) : 0); // 단톡방은 늘 네 명 기준: 3 → 2 → 1 → 없음
 
 /* ---------- 화면 틀 ---------- */
 function shell() {
@@ -655,11 +655,13 @@ const b64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").pa
 const canPush = () => !!AN || "Notification" in window && "PushManager" in window && "serviceWorker" in navigator;
 const allowed = () => AN ? AN.notifyOn() : canPush() && Notification.permission === "granted";
 window.onFcmToken = () => S.me && notifySetup(false); window.onNative = () => { tip(); if (S.me) notifySetup(false); if (/^#notice/.test(location.hash)) route(); };
+const pushSub = () => { try { return JSON.parse(AN.token()); } catch { return null; } };
 async function nativeSetup(askUser) {
   if (askUser) { ls.set("a-push", "on"); if (!AN.notifyOn()) return AN.askNotify(); }
   // 처음에는 휴대폰의 알림 설정을 그대로 따른다. 허용 여부를 아직 안 정한 폰에는 휴대폰의 허용 창을 한 번만 띄운다
-  if (ls.get("a-push") === "off") return; if (!AN.notifyOn()) { if (!ls.get("a-asked")) { ls.set("a-asked", "1"); AN.askNotify(); } return; } ls.set("a-asked", "1"); const t = AN.token(); if (!t) return;
-  try { await fn("subscribe", { sub: { fcm: t, endpoint: "fcm:" + t }, prefs: N }); ls.set("a-push", "on"); } catch { if (askUser) toast("알림을 켜지 못했어요."); }
+  if (ls.get("a-push") === "off") return; if (!AN.notifyOn()) { if (!ls.get("a-asked")) { ls.set("a-asked", "1"); AN.askNotify(); } return; } ls.set("a-asked", "1"); if (!AN.pushKey) return;
+  try { AN.pushKey((await fn("vapid")).key); } catch { return; } const sub = pushSub(); if (!sub) return; // 등록이 끝나면 onFcmToken 으로 다시 온다
+  try { await fn("subscribe", { sub, prefs: N }); ls.set("a-push", "on"); } catch { if (askUser) toast("알림을 켜지 못했어요."); }
 }
 async function notifySetup(askUser) {
   if (AN) return nativeSetup(askUser);
@@ -672,7 +674,7 @@ async function notifySetup(askUser) {
     s ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); await fn("subscribe", { sub: s.toJSON(), prefs: N }); ls.set("a-push", "on"); if (askUser) toast("알림을 켰어요.");
   } catch (e) { if (askUser) toast("알림을 켜지 못했어요."); }
 }
-async function pushOff() { if (AN) return fn("unsubscribe", { endpoint: "fcm:" + AN.token() }).catch(() => { }); const s = await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription(); if (s) { await fn("unsubscribe", { endpoint: s.endpoint }).catch(() => { }); await s.unsubscribe(); } }
+async function pushOff() { if (AN) { const s = pushSub(); return s && fn("unsubscribe", { endpoint: s.endpoint }).catch(() => { }); } const s = await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription(); if (s) { await fn("unsubscribe", { endpoint: s.endpoint }).catch(() => { }); await s.unsubscribe(); } }
 
 /* ---------- 처음 한 번만 나오는 안내: 앱 추가 → 알림 켜기 ---------- */
 let installEv; const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
@@ -702,7 +704,7 @@ async function settings() {
 const page = (t, P) => document.body.append(h("div", { className: "ov set" }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }), h("h1", {}, t)), P));
 const line = (t, s, on, off) => h("button", { className: "opt" + (off ? " dimmed" : ""), onclick: on }, h("div", { className: "t" }, t, s && h("small", {}, s)));
 function noticePage() {
-  const P = h("div", { className: "body" }), on = allowed() && (AN ? ls.get("a-push") !== "off" : ls.get("a-push") === "on"), wait = AN && !cfg.fb;
+  const P = h("div", { className: "body" }), on = allowed() && (AN ? ls.get("a-push") !== "off" : ls.get("a-push") === "on"), wait = AN && !AN.pushKey;
   const row = (t, s, v, go) => { const i = h("input", { type: "checkbox", className: "sw", role: "switch", checked: v, onchange: () => go(i.checked) }); return h("label", { className: "opt" }, h("div", { className: "t" }, t, s && h("small", {}, s)), i); };
   const sw = (k, t, s) => row(t, s, N[k], v => { setN(k, v); if (k === "sound") route(); if (k === "vib" && v) navigator.vibrate?.(120); });
   const pick = (k, t) => line(t, AN?.soundName ? AN.soundName(k) : AN ? "휴대폰 기본" : "기본 알림음", () => !AN ? toast("휴대폰 앱에서 고를 수 있어요.") : AN.pickSound ? AN.pickSound(k) : sheet(h("h2", {}, t + " 바꾸기"), h("p", {}, "새 앱에서는 여기에서 휴대폰 소리를 바로 고를 수 있어요. 새 앱을 받은 뒤 지금 앱을 지우고 설치해 주세요."), h("div", { className: "acts" }, h("button", { className: "btn", onclick: () => AN.openApk() }, "새 앱 받기"))), !N.sound);
@@ -809,7 +811,6 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) retur
 addEventListener("online", syncSoon);
 
 /* ---------- 시작 ---------- */
-if (AN && cfg.fb) AN.firebase(JSON.stringify(cfg.fb));
 Snow.start(); setupSW();
 if (ANDROID_WEB) installScreen();
 else if (!cfg.url || !cfg.key) $("#app").replaceChildren(h("div", { className: "empty" }, "서버 연결을 기다리고 있어요. 연결되면 저절로 열려요."));

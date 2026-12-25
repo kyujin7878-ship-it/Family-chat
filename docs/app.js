@@ -1,6 +1,6 @@
 "use strict";
-const VERSION = "1.29";
-const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
+const VERSION = "1.30";
+const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
 const cfg = window.A_CONFIG || {};
@@ -618,7 +618,8 @@ addEventListener("pagehide", () => { if (Call.cur) S.chans.get(Call.cur.chat)?.u
 /* ---------- 알림 ---------- */
 // 알림 설정은 폰마다 따로 저장하고, 서버에도 알려서 꺼 둔 알림은 아예 보내지 않는다
 /* ---------- 화면 설정 (이 폰에만) ---------- */
-const V = Object.assign({ fs: 16, auto: true, color: "#1f7ebd", play: true, hq: true }, JSON.parse(ls.get("a-view") || "{}"));
+const V = Object.assign({ fs: 16, auto: true, color: "#c43d75", play: true, hq: true }, JSON.parse(ls.get("a-view") || "{}"));
+if (V.color === "#1f7ebd" && !ls.get("a-pink")) V.color = "#c43d75"; ls.set("a-pink", "1"); // 예전 기본색(하늘)만 핑크로 옮긴다
 function applyView() { document.documentElement.style.setProperty("--z", V.fs / 16); document.documentElement.style.setProperty("--note", V.color); document.body.classList.toggle("one", !V.auto); }
 function setV(k, v) { V[k] = v; ls.set("a-view", JSON.stringify(V)); applyView(); if (k === "color") AN?.setNotice?.(JSON.stringify({ ...N, color: V.color })); }
 applyView();
@@ -719,7 +720,7 @@ function viewPage() {
   });
   const bg = h("button", { className: "opt", onclick: () => !S.me.owner ? toast("배경은 관리자만 바꿀 수 있어요.") : sheet(h("h2", {}, "배경화면"), h("p", {}, "가족 모두의 화면이 함께 바뀌어요."), item("image", "사진 고르기", () => { const f = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { f.remove(); if (f.files[0]) Bg.set(f.files[0]); } }); document.body.append(f); f.click(); }), Bg.cur?.startsWith("bg-") && item("home", "처음 그림으로 되돌리기", () => Bg.clear())) },
     h("div", { className: "t" }, "배경화면", h("div", { className: "sub" }, h("i", { className: "thumb" }), "사진")));
-  const dot = h("i", { className: "dot", style: { background: V.color } }), col = h("button", { className: "opt", onclick: () => sheet(h("h2", {}, "알림 색상"), h("div", { className: "pal" }, ...["#1f7ebd", "#e0559b", "#d9434a", "#d0661a", "#2f8f55", "#17868f", "#7a5fd0", "#5d6b78"].map((c, i) => h("button", { style: { background: c }, "aria-label": ["하늘", "핑크", "빨강", "주황", "초록", "청록", "보라", "회색"][i], onclick: () => { $(".sheetbg").remove(); setV("color", c); dot.style.background = c; } }, V.color === c ? icon("one") : "")))) }, h("div", { className: "t" }, "알림 색상", h("div", { className: "sub" }, dot)));
+  const dot = h("i", { className: "dot", style: { background: V.color } }), col = h("button", { className: "opt", onclick: () => sheet(h("h2", {}, "알림 색상"), h("div", { className: "pal" }, ...["#c43d75", "#1f7ebd", "#d9434a", "#d0661a", "#2f8f55", "#17868f", "#7a5fd0", "#5d6b78"].map((c, i) => h("button", { style: { background: c }, "aria-label": ["핑크", "하늘", "빨강", "주황", "초록", "청록", "보라", "회색"][i], onclick: () => { $(".sheetbg").remove(); setV("color", c); dot.style.background = c; } }, V.color === c ? icon("one") : "")))) }, h("div", { className: "t" }, "알림 색상", h("div", { className: "sub" }, dot)));
   page("화면", P); P.append(fs, bg, sw("화면 배치 자동 맞춤", "화면이 넓으면 가족 목록과 채팅창을 나란히 보여 줘요", V.auto, v => setV("auto", v)), col, sw("눈 오는 효과", null, Snow.on(), v => Snow.set(v)));
 }
 async function mediaPage() {
@@ -776,7 +777,7 @@ const Snow = {
     const step = t => {
       this.raf = requestAnimationFrame(step); if (document.hidden || t - last < 33) return; const dt = Math.min(.1, (t - last) / 1000); last = t; g.clearRect(0, 0, W, H);
       const dark = matchMedia("(prefers-color-scheme:dark)").matches || !!$(".phone,.view");
-      for (const f of F) { f.y += f.v * dt; f.a += dt; if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; } const x = f.x + Math.sin(f.a) * f.w; g.fillStyle = dark ? "#fff" : "#9fd0ee"; g.globalAlpha = f.o * .3; g.beginPath(); g.arc(x, f.y, f.r * 1.9, 0, 6.3); g.fill(); g.globalAlpha = f.o; g.beginPath(); g.arc(x, f.y, f.r, 0, 6.3); g.fill(); }
+      for (const f of F) { f.y += f.v * dt; f.a += dt; if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; } const x = f.x + Math.sin(f.a) * f.w; g.fillStyle = dark ? "#fff" : "#f3b0c8"; g.globalAlpha = f.o * .3; g.beginPath(); g.arc(x, f.y, f.r * 1.9, 0, 6.3); g.fill(); g.globalAlpha = f.o; g.beginPath(); g.arc(x, f.y, f.r, 0, 6.3); g.fill(); }
     }; this.raf = requestAnimationFrame(step);
   },
 };

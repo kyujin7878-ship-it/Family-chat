@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.30";
+const VERSION = "1.31";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -396,18 +396,22 @@ function viewer(m) {
 }
 
 /* ---------- 메뉴 ---------- */
-function sheet(...kids) { $(".sheetbg")?.remove(); const o = h("div", { className: "ov sheetbg", onclick: e => { if (e.target === o) o.remove(); } }, h("div", { className: "sheet", role: "dialog" }, ...kids)); document.body.append(o); return o; }
+function sheet(...kids) { $(".sheetbg")?.remove(); const o = h("div", { className: "ov sheetbg", onclick: e => { if (e.target === o) o.remove(); } }, h("div", { className: "sheet", role: "dialog" }, ...kids));
+  // 꾹 눌러 연 메뉴가 손을 떼는 순간 닫히거나 눌리지 않게, 메뉴가 뜬 뒤 새로 누른 것만 받는다
+  let fresh = false; o.addEventListener("pointerdown", () => { fresh = true; }, true); o.addEventListener("click", e => { if (!fresh && e.detail) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  document.body.append(o); return o; }
 const item = (i, t, on, red) => h("button", { className: "it" + (red ? " red" : ""), onclick: () => { $(".sheetbg")?.remove(); on(); } }, icon(i), t);
 function msgMenu(m) {
   if (m.kind === "call" || m.state === "sending") return;
   if (m.state === "fail") return sheet(item("send", "다시 보내기", () => resend(m)), item("trash", "지우기", () => drop(m.id), true));
-  sheet(item("reply", "답장", () => { if (S.edit) endEdit(); S.reply = m; replyBar(); $("#msg").focus(); }),
-    m.chat === FAMILY && m.author !== S.me.id && member(m.author) && item("user", "멘션", () => mention(member(m.author).name)),
-    m.body && item("copy", "복사", () => navigator.clipboard.writeText(m.body).then(() => toast("복사했어요."))),
+  sheet(
     m.author === S.me.id && m.body && item("pen", "수정", () => startEdit(m)),
     m.author === S.me.id && item("trash", "삭제", () => ask("모두에게서 삭제할까요?", "가족 모두의 대화에서 사라지고 되돌릴 수 없어요.", "삭제", async () => {
       const { error } = await sb.from("messages").delete().eq("id", m.id); if (error) return toast("삭제하지 못했어요."); drop(m.id); if (m.path) sb.storage.from("media").remove([m.path]);
-    }), true));
+    }), true),
+    item("reply", "답장", () => { if (S.edit) endEdit(); S.reply = m; replyBar(); $("#msg").focus(); }),
+    m.chat === FAMILY && m.author !== S.me.id && member(m.author) && item("user", "멘션", () => mention(member(m.author).name)),
+    m.body && item("copy", "복사", () => navigator.clipboard.writeText(m.body).then(() => toast("복사했어요."))));
 }
 function ask(t, p, ok, go) { sheet(h("h2", {}, t), h("p", {}, p), h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn red", onclick: () => { $(".sheetbg").remove(); go(); } }, ok))); }
 function startEdit(m) { S.reply = null; S.edit = m; replyBar(); const b = $("#msg"); b.value = m.body; grow(); b.focus(); b.selectionStart = b.selectionEnd = b.value.length; }

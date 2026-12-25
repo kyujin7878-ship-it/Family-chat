@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.49";
+const VERSION = "1.50";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -704,7 +704,7 @@ async function settings() {
   const opt = (t, s, on, r) => h(on ? "button" : "div", { className: "opt", onclick: on }, h("div", { className: "t" }, t, s && h("small", {}, s)), r);
   P.append(h("h2", {}, "나"), opt("닉네임", S.me.name, () => edit("닉네임 바꾸기", S.me.name, "text", async v => { const { error } = await sb.from("members").update({ name: v.slice(0, 20) }).eq("id", S.me.id); if (error) throw new Error("바꾸지 못했어요."); await sync(); route(); })),
     opt("비밀번호 바꾸기", null, () => edit("새 비밀번호 (4자 이상)", "", "password", async v => { const p = await newPw(S.me.login, v); await fn("setpw", { pw: p }); const { error } = await sb.auth.signInWithPassword({ email: S.me.login + "@a-messenger.invalid", password: p }); if (error) throw new Error("바꿨지만 다시 로그인이 필요해요."); keep(S.me.login, p); toast("비밀번호를 바꿨어요."); })),
-    opt("알림", "푸시 알림, 소리, 진동, 알림 표시", () => { location.hash = "notice"; }),
+    opt("알림", "푸시 알림, 소리, 진동, 미리보기", () => { location.hash = "notice"; }),
     opt("화면", "글자크기, 배경화면, 알림 색상", () => { location.hash = "view"; }),
     opt("미디어", "동영상 자동 재생, 사진 화질, 저장공간", () => { location.hash = "media"; }),
     h("h2", {}, "가족"), ...S.members.map(m => { const o = opt(m.name, null, S.me.owner && m.id !== S.me.id ? () => manage(m) : null); o.prepend(avatar(null, m)); return o; }));
@@ -726,13 +726,17 @@ function noticePage() {
       try { await notifySetup(false); const { data, error } = await sb.functions.invoke("pushtest", { body: {} }); if (error || data.error) throw 0; toast(data.phones ? "8초 뒤에 알림이 와요. 지금 앱을 꺼 보세요." : "이 폰이 아직 알림에 등록되지 않았어요. 앱을 껐다 켠 뒤 다시 해 주세요."); } catch { toast("시험하지 못했어요. 인터넷을 확인해 주세요."); }
     }) : "",
     AN?.batteryOk && !AN.batteryOk() ? line("절전에서 빼기", "켜 두지 않으면 알림이 늦거나 안 올 수 있어요. 누르면 켜요", () => AN.askBattery()) : "",
-    sw("sound", "소리"), pick("msg", "알림음"), sw("vib", "진동"), line("알림 표시", POP[N.popup] + " · " + SHOW[N.show], () => { location.hash = "notice-show"; }),
+    sw("sound", "소리"), pick("msg", "알림음"), sw("vib", "진동"), line("알림 미리보기", SHOW[N.show] + (N.popup ? "" : " · 팝업 안 띄움"), () => { location.hash = "notice-show"; }),
     h("h2", {}, "전화"), pick("call", "전화 벨소리"), AN?.needFullScreen() ? line("전체 화면으로 울리기", "꺼져 있어요. 누르면 켜요.", () => AN.askFullScreen()) : "");
 }
-function showPage() { // 알림 표시: 팝업과 내용
+function showPage() { // 알림 미리보기: 내용과 팝업, 그리고 실제로 뜨는 모양
   const P = h("div", { className: "body lined" }), choose = (t, k, o) => sheet(h("h2", {}, t), ...o.map(([v, s]) => h("button", { className: "it", role: "radio", ariaChecked: String(N[k] === v), onclick: () => { $(".sheetbg").remove(); setN(k, v); route(); } }, h("i", { className: "rd" + (N[k] === v ? " on" : "") }), s)));
-  page("알림 표시", P);
-  P.append(line("알림 팝업", POP[N.popup], () => choose("알림 팝업", "popup", [[true, POP.true], [false, POP.false]])), line("알림 내용", SHOW[N.show], () => choose("알림 내용", "show", Object.entries(SHOW))));
+  const card = (av, t, s, call) => h("div", { className: "note demo" }, av, h("div", {}, h("b", {}, t), h("span", {}, s)), call && h("i", { className: "cg no" }, icon("phone")), call && h("i", { className: "cg" }, icon("phone"))), app = () => h("img", { className: "av", src: "icon-192.png", alt: "" });
+  const who = S.members.find(m => m.id !== S.me.id) || { name: "엄마", login: "family2" }, hide = N.show === "none";
+  page("알림 미리보기", P);
+  P.append(line("메시지 미리보기", SHOW[N.show], () => choose("메시지 미리보기", "show", Object.entries(SHOW))), line("알림 팝업", POP[N.popup], () => choose("알림 팝업", "popup", [[true, POP.true], [false, POP.false]])),
+    h("div", { className: "demos" }, h("small", {}, "메시지가 오면 이렇게 떠요"), card(hide ? app() : avatar(null, who), hide ? "헌이네톡" : "헌이네톡방", hide ? "새 메시지" : who.name + ": " + (N.show === "all" ? "저녁 먹었니?" : "새 메시지")),
+      h("small", {}, "전화가 오면 이렇게 떠요"), card(avatar(null, who), who.name + " - 전체전화", "누가 걸었는지 늘 보여요", true)));
 }
 function viewPage() {
   const P = h("div", { className: "body lined" }), sw = (t, s, v, go) => h("label", { className: "opt" }, h("div", { className: "t" }, t, s && h("small", {}, s)), h("input", { type: "checkbox", className: "sw", role: "switch", checked: v, onchange: e => go(e.target.checked) }));

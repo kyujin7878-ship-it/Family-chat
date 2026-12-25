@@ -2,9 +2,9 @@
 P=kr.family.a; shot() { adb exec-out screencap -p > s.png; convert s.png -resize 270x -quality 60 s.jpg; echo "SHOT $1 $(base64 -w0 s.jpg)"; }
 which convert >/dev/null || sudo apt-get install -y imagemagick >/dev/null
 adb root; sleep 3; adb wait-for-device
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk || exit 1
+adb install -r docs/A.apk || exit 1
 adb logcat -c; adb shell am start -W -n $P/.MainActivity; sleep 12; shot main
-adb shell am start -n $P/.RingActivity --es chat family --es title "엄마님의 음성통화"; sleep 4; shot ring
+adb shell am start -n $P/.RingActivity --es chat family --es title "엄마님의\ 음성통화"; sleep 4; shot ring
 adb shell am start -a android.intent.action.VIEW -d "amessenger://join/ABCDEF1234"; sleep 8; shot join
 adb shell dumpsys notification | grep -E "NotificationChannel\{.*mId='(msg|call|live)" | cut -c1-110 | sort -u | head
 echo "PID $(adb shell pidof $P)"; adb logcat -d | grep -E "FATAL|AndroidRuntime|chromium.*(Error|error)" | head -30

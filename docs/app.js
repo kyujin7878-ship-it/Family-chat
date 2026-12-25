@@ -641,7 +641,7 @@ async function settings() {
     opt("알림과 소리", on ? "켜짐" : "꺼짐", () => { location.hash = "notice"; }),
     h("h2", {}, "가족"), ...S.members.map(m => { const o = opt(m.name, m.owner ? "관리자" : null, S.me.owner && m.id !== S.me.id ? () => manage(m) : null); o.prepend(avatar(null, m)); return o; }));
   if (S.me.owner) P.append(opt("가족 초대", "링크에 암호 열쇠가 들어 있어요. 가족에게만 보내 주세요.", async () => { try { const { code } = await fn("invite"), url = location.href.split("#")[0] + "#join-" + code + "." + Crypt.text(); if (AN) AN.share(url); else if (navigator.share && matchMedia("(pointer:coarse)").matches) await navigator.share({ title: "에이", text: "우리 가족 메신저 에이", url }); else { await navigator.clipboard.writeText(url); toast("초대 링크를 복사했어요."); } } catch (e) { if (e.name !== "AbortError") toast(e.message); } }));
-  P.append(h("h2", {}, "앱"), store, opt("버전", VERSION, async () => { await checkUpdate(); if (!S.upd) toast("최신 버전이에요."); }), h("button", { className: "opt", style: { color: "var(--red)" }, onclick: () => ask("로그아웃할까요?", "이 폰에서는 새 메시지 알림이 오지 않아요.", "로그아웃", logout) }, "로그아웃"));
+  P.append(h("h2", {}, "앱"), h("label", { className: "opt" }, h("div", { className: "t" }, "눈 오는 효과"), h("input", { type: "checkbox", className: "sw", role: "switch", checked: Snow.on(), onchange: e => Snow.set(e.target.checked) })), store, opt("버전", VERSION, async () => { await checkUpdate(); if (!S.upd) toast("최신 버전이에요."); }), h("button", { className: "opt", style: { color: "var(--red)" }, onclick: () => ask("로그아웃할까요?", "이 폰에서는 새 메시지 알림이 오지 않아요.", "로그아웃", logout) }, "로그아웃"));
   const { data } = await sb.rpc("storage_used"); store.replaceChildren(h("div", { className: "t" }, "저장공간", h("small", {}, data == null ? "확인하지 못했어요." : `1GB 중 ${(data / 1048576).toFixed(0)}MB 사용`), h("div", { className: "meter" }, h("i", { style: { width: Math.min(100, (data || 0) / 10737418.24) + "%" } }))));
 }
 function noticePage() {
@@ -659,6 +659,24 @@ function edit(t, v, type, save) { const i = h("input", { className: "in", type, 
 async function newPw(login, v) { if (v.length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요."); return Crypt.password(login, v); }
 function manage(m) { sheet(h("h2", {}, m.name), item("gear", "비밀번호를 0000으로 되돌리기", async () => { try { await fn("resetpw", { uid: m.id, pw: await Crypt.password(m.login, FIRST) }); toast(m.name + "님의 비밀번호가 0000이 됐어요."); } catch (e) { toast(e.message); } }), item("trash", "내보내기", () => ask(m.name + "님을 내보낼까요?", "더는 로그인할 수 없어요. 보낸 메시지는 남아요.", "내보내기", async () => { try { await fn("remove", { uid: m.id }); await sync(); route(); } catch (e) { toast(e.message); } }), true)); }
 async function logout() { await Call.leave(); await pushOff().catch(() => { }); await sb.auth.signOut({ scope: "local" }); try { await caches.delete("a-media"); } catch { } history.replaceState(null, "", "./"); location.reload(); }
+
+/* ---------- 눈 오는 효과 ---------- */
+const Snow = {
+  on() { return ls.get("a-snow") !== "off"; },
+  set(v) { ls.set("a-snow", v ? "on" : "off"); this.start(); },
+  start() {
+    cancelAnimationFrame(this.raf); $(".snow")?.remove(); if (!this.on() || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+    const c = h("canvas", { className: "snow", "aria-hidden": "true" }), g = c.getContext("2d"); document.body.append(c); let W, H, last = 0;
+    const size = () => { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * d; c.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); }; size(); this.size = size;
+    const N = Math.min(70, Math.round(W * H / 9000)), F = Array.from({ length: N }, () => { const z = Math.random(); return { x: Math.random() * W, y: Math.random() * H, r: 1.2 + z * 2.6, v: 14 + z * 30, a: Math.random() * 6.3, w: 5 + Math.random() * 12, o: .35 + z * .5 }; });
+    const step = t => {
+      this.raf = requestAnimationFrame(step); if (document.hidden || t - last < 33) return; const dt = Math.min(.1, (t - last) / 1000); last = t; g.clearRect(0, 0, W, H);
+      const dark = matchMedia("(prefers-color-scheme:dark)").matches || !!$(".phone,.view");
+      for (const f of F) { f.y += f.v * dt; f.a += dt; if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; } const x = f.x + Math.sin(f.a) * f.w; g.globalAlpha = f.o; g.beginPath(); g.arc(x, f.y, f.r, 0, 6.3); g.fillStyle = "#fff"; g.fill(); if (!dark) { g.globalAlpha = f.o * .75; g.lineWidth = .8; g.strokeStyle = "#dc9fb4"; g.stroke(); } }
+    }; this.raf = requestAnimationFrame(step);
+  },
+};
+addEventListener("resize", () => { if ($(".snow")) Snow.size(); });
 
 /* ---------- 업데이트: 새 버전이 올라오면 하단 버튼 표시 ---------- */
 let reg;
@@ -683,7 +701,7 @@ addEventListener("online", syncSoon);
 
 /* ---------- 시작 ---------- */
 if (AN && cfg.fb) AN.firebase(JSON.stringify(cfg.fb));
-setupSW();
+Snow.start(); setupSW();
 if (ANDROID_WEB) installScreen();
 else if (!cfg.url || !cfg.key) $("#app").replaceChildren(h("div", { className: "empty" }, "곧 시작할 수 있어요. 준비가 끝나면 자동으로 열려요."));
 else {

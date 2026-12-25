@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.26";
+const VERSION = "1.27";
 const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -50,7 +50,7 @@ const chats = () => [FAMILY, ...S.members.filter(m => m.id !== S.me.id).map(m =>
 const other = chat => member(chat.split("_").find(i => i !== S.me.id));
 const title = chat => chat === FAMILY ? "단톡방" : other(chat)?.name || "나간 가족";
 const list = chat => S.msgs.get(chat) || [];
-const summary = m => m.kind === "image" ? (m.body || "사진") : m.kind === "video" ? (m.body || "동영상") : m.kind === "call" ? "음성통화" : m.body;
+const summary = m => m.kind === "image" ? (m.body || "사진") : m.kind === "video" ? (m.body || "동영상") : m.kind === "call" ? "보이스톡" : m.body;
 const color = m => COLORS[((parseInt(m?.login?.slice(6)) || 1) - 1) % COLORS.length];
 function avatar(chat, m) {
   if (chat === FAMILY) return h("div", { className: "av four" }, ...S.members.slice(0, 4).map(x => h("i", { style: { background: color(x) } }, x.name.slice(0, 1))));
@@ -137,7 +137,7 @@ function retryLater() { $("#app").replaceChildren(h("div", { className: "empty" 
 /* ---------- 불러오기와 실시간 ---------- */
 const aad = m => [m.id, m.chat, m.author].join("|");
 async function dec(rows) { // 받은 암호문을 폰에서 푼다
-  return Promise.all(rows.map(async r => { if (r.kind === "call") return r; try { const o = await Crypt.openJson(r.chat, r.body, aad(r)); return { ...r, kind: ["image", "video"].includes(o.k) ? o.k : "text", body: String(o.b || ""), meta: o.m || {}, edited: !!o.e }; } catch { return { ...r, kind: "text", body: "풀 수 없는 메시지예요.", path: null, meta: {} }; } }));
+  return Promise.all(rows.map(async r => { if (r.kind === "call") return { ...r, author: r.meta?.by || r.author }; try { const o = await Crypt.openJson(r.chat, r.body, aad(r)); return { ...r, kind: ["image", "video"].includes(o.k) ? o.k : "text", body: String(o.b || ""), meta: o.m || {}, edited: !!o.e }; } catch { return { ...r, kind: "text", body: "풀 수 없는 메시지예요.", path: null, meta: {} }; } }));
 }
 function merge(chat, rows) {
   const map = new Map(list(chat).map(m => [m.id, m]));
@@ -330,12 +330,18 @@ function renderMsgs() {
   out.forEach((el, i) => { const cur = W.childNodes[i]; if (cur !== el) W.insertBefore(el, cur || null); }); while (W.childNodes.length > out.length) W.lastChild.remove();
   if (stick) bottom();
 }
+const span = s => { const H = Math.floor(s / 3600), M = Math.floor(s % 3600 / 60); return s < 60 ? s + "초" : (H ? H + "시간" + (M ? " " : "") : "") + (M ? M + "분" : ""); };
+function arrow() { const d = document.createElement("i"); d.className = "arw"; d.setAttribute("role", "img"); d.setAttribute("aria-label", "에서"); d.innerHTML = '<svg viewBox="0 0 52 26"><path d="M3 19c5-6 10-6 14-1s9 5 13 0 8-5 16-2"/><path d="M40.500 9.500l6.500 6.700-8.500 3.800"/><path class="hrt" d="M23.500 12c-6-3.800-5.500-8-2.600-8 1.500 0 2.300 1 2.600 2 .300-1 1.100-2 2.600-2 2.900 0 3.400 4.200-2.600 8Z"/></svg>'; return d; }
+function callNote(m) { // 오빠 → 동생 보이스톡 30분
+  const to = m.chat === FAMILY ? "모두" : member(m.chat.split("_").find(i => i !== m.author))?.name || "나간 가족";
+  return h("div", { className: "bub" }, h("div", { className: "cn" }, h("b", {}, member(m.author)?.name || "나간 가족"), arrow(), h("b", {}, to)), h("div", { className: "cd" }, icon("phone"), "보이스톡 " + (m.meta.dur ? span(m.meta.dur) : "부재중")));
+}
 function bubble(m, first, r, last) {
   const mine = m.author === S.me.id, a = member(m.author), pic = m.kind === "image" || m.kind === "video", n = left(m);
   const side = h("span", { className: "mt" }, n > 0 && h("em", { title: `${n}명이 아직 안 읽음` }, String(n)), m.state === "fail" ? h("span", { className: "fail" }, "보내지 못함 · 다시") : m.state === "sending" ? "…" : m.edited && h("small", {}, "수정됨"), !m.state && last && h("time", {}, hm(m.created_at)));
   const el = h("div", { className: "m" + (mine ? " me" : "") + (first ? " first" : "") + (pic ? " pic" : "") + (m.kind === "call" ? " call" + (m.meta.dur ? "" : " miss") : "") }); el.dataset.id = m.id;
   const quote = m.reply_to && h("button", { className: "q", onclick: () => jump(m.reply_to) }, h("b", {}, (r ? member(r.author)?.name || "나간 가족" : "이전 메시지") + "에게 답장"), h("span", {}, r ? summary(r) : ""));
-  const body = m.kind === "call" ? h("div", { className: "bub" }, icon("phone"), h("div", {}, m.meta.dur ? "음성통화 " + mmss(m.meta.dur) : "받지 않은 통화"))
+  const body = m.kind === "call" ? callNote(m)
     : pic ? h("div", { className: "pb" }, quote && h("div", { className: "bub" }, quote), photo(m), m.body && h("div", { className: "bub" }, h("span", { className: "tx" }, linkify(m.body))))
       : h("div", { className: "bub" + (callsMe(m) ? " called" : "") }, quote, h("span", { className: "tx" }, linkify(m.body)));
   if (!mine) el.append(first ? h("button", { className: "ma", "aria-label": (a?.name || "") + " 프로필", onclick: () => a && profile(a) }, avatar(null, a)) : h("div", { className: "ma" }));
@@ -578,7 +584,7 @@ const Call = {
     const k = this.cur; if (!k) return; const left = this.peers(k.chat, k.id).length;
     this.cur = null; AN?.callEnd(); if (!left) fn("unring", { chat: k.chat }).catch(() => { }); clearInterval(this.timer); this.wl?.release().catch(() => { }); for (const x of k.pcs.values()) { x.pc.onconnectionstatechange = null; x.pc.close(); if (x.audio) x.audio.srcObject = null; }
     k.mic.getTracks().forEach(t => t.stop()); this.dismissed.add(k.id); track(k.chat); $(".phone")?.remove(); $(".callbar").hidden = true; headSub(); renderList(); if (msg) toast(msg);
-    if (!left) await sb.from("messages").insert({ id: k.id, chat: k.chat, kind: "call", meta: { dur: k.since ? Math.max(1, Math.round(((k.alone || Date.now()) - k.since) / 1000)) : 0 } });
+    if (!left) await sb.from("messages").insert({ id: k.id, chat: k.chat, kind: "call", meta: { by: k.by, dur: k.since ? Math.max(1, Math.round(((k.alone || Date.now()) - k.since) / 1000)) : 0 } });
   },
   decline() { const r = this.ringing; if (!r) return; this.dismissed.add(r.id); S.chans.get(r.chat).send({ type: "broadcast", event: "decline", payload: { call: r.id, uid: S.me.id } }); this.stopRing(); },
   declined(c, p) { if (p.uid === S.me.id) { this.dismissed.add(p.call); if (this.ringing?.id === p.call) this.stopRing(); } else if (this.cur?.id === p.call && c !== FAMILY && !this.cur.since) this.leave("지금 받을 수 없대요."); },

@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.18";
+const VERSION = "1.19";
 const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -239,7 +239,7 @@ function route() {
   const k = location.hash.slice(1);
   if (k.startsWith("answer-")) { Call.auto = { c: k.slice(7), t: Date.now() }; return location.replace("#" + k.slice(7)); }
   $(".view")?.remove(); $(".set")?.remove(); $(".sheetbg")?.remove();
-  if (k === "settings") return settings(); if (k === "notice") return noticePage();
+  if (k === "settings") return settings(); if (k === "notice") return noticePage(); if (k === "notice-show") return showPage(); if (k === "view") return viewPage();
   const c = chats().includes(k) ? k : null;
   if (c === S.chat && (c || $(".pick"))) return;
   if (S.chat && $("#msg")) S.drafts.set(S.chat, $("#msg").value);
@@ -538,9 +538,9 @@ const Call = {
   declined(c, p) { if (p.uid === S.me.id) { this.dismissed.add(p.call); if (this.ringing?.id === p.call) this.stopRing(); } else if (this.cur?.id === p.call && c !== FAMILY && !this.cur.since) this.leave("지금 받을 수 없대요."); },
   ring(c, p) {
     this.ringing = { chat: c, id: p.call.id }; const m = member(p.call.by) || member(p.uid);
-    if (AN?.playSound && !document.hidden) AN.playSound("call");
-    const go = () => { if (AN && document.hidden) return; if (!AN?.playSound) tone(660, 0, .35, .2), tone(830, .4, .35, .2), tone(660, .8, .35, .2); navigator.vibrate?.([500, 250, 500]); }; go(); this.ringT = setInterval(go, 2200); this.ringEnd = setTimeout(() => { this.dismissed.add(p.call.id); this.stopRing(); }, Math.max(3000, 60000 - (Date.now() - p.call.at)));
-    $(".phone")?.remove(); document.body.append(h("div", { className: "ov phone", role: "dialog", "aria-label": "걸려 온 통화" }, h("div", { className: "t" }, m?.name || ""), h("p", { className: "s" }, c === FAMILY ? "우리 가족 음성통화" : "음성통화"), h("div", { className: "faces" }, h("div", { className: "face" }, avatar(null, m))),
+    if (N.sound && AN?.playSound && !document.hidden) AN.playSound("call");
+    const go = () => { if (AN && document.hidden) return; if (N.sound && !AN?.playSound) tone(660, 0, .35, .2), tone(830, .4, .35, .2), tone(660, .8, .35, .2); if (N.vib) navigator.vibrate?.([500, 250, 500]); }; go(); this.ringT = setInterval(go, 2200); this.ringEnd = setTimeout(() => { this.dismissed.add(p.call.id); this.stopRing(); }, Math.max(3000, 60000 - (Date.now() - p.call.at)));
+    $(".phone")?.remove(); document.body.append(h("div", { className: "ov phone", role: "dialog", "aria-label": "걸려 온 통화" }, h("div", { className: "t" }, m?.name || ""), h("p", { className: "s" }, c === FAMILY ? "단톡방 음성통화" : "음성통화"), h("div", { className: "faces" }, h("div", { className: "face" }, avatar(null, m))),
       h("div", { className: "ctl" }, h("div", {}, h("button", { className: "cb r", "aria-label": "거절", onclick: () => this.decline() }, icon("phone")), "거절"), h("div", {}, h("button", { className: "cb g", "aria-label": "받기", onclick: () => this.join(c) }, icon("phone")), "받기"))));
   },
   stopRing() { if (!this.ringing) return; AN?.stopRing(); AN?.stopSound?.(); clearInterval(this.ringT); clearTimeout(this.ringEnd); this.ringing = null; navigator.vibrate?.(0); if (!this.cur) $(".phone")?.remove(); },
@@ -565,10 +565,18 @@ addEventListener("pagehide", () => { if (Call.cur) S.chans.get(Call.cur.chat)?.u
 
 /* ---------- 알림 ---------- */
 // 알림 설정은 폰마다 따로 저장하고, 서버에도 알려서 꺼 둔 알림은 아예 보내지 않는다
-const N = Object.assign({ dm: true, group: true, call: true, preview: true, sound: true, inSound: true, inVib: true, inBanner: true, mute: {} }, JSON.parse(ls.get("a-notice") || "{}"));
-let prefT; function setN(k, v) { N[k] = v; ls.set("a-notice", JSON.stringify(N)); clearTimeout(prefT); prefT = setTimeout(() => notifySetup(false), 400); }
+/* ---------- 화면 설정 (이 폰에만) ---------- */
+const V = Object.assign({ fs: 16, auto: true, color: "#1f7ebd" }, JSON.parse(ls.get("a-view") || "{}"));
+function applyView() { document.documentElement.style.setProperty("--z", V.fs / 16); document.documentElement.style.setProperty("--note", V.color); document.body.classList.toggle("one", !V.auto); }
+function setV(k, v) { V[k] = v; ls.set("a-view", JSON.stringify(V)); applyView(); if (k === "color") AN?.setNotice?.(JSON.stringify({ ...N, color: V.color })); }
+applyView();
+const N = Object.assign({ dm: true, group: true, call: true, preview: true, sound: true, vib: true, popup: true, show: "all", mute: {} }, JSON.parse(ls.get("a-notice") || "{}"));
+if (!N.preview && N.show === "all") N.show = "name"; // 예전 ‘내용 미리보기’ 설정을 이어받는다
+const SHOW = { all: "이름 + 메시지", name: "이름만", none: "내용 숨기기" }, POP = { true: "항상 받기", false: "받지 않기" };
+AN?.setNotice?.(JSON.stringify({ ...N, color: V.color }));
+let prefT; function setN(k, v) { N[k] = v; N.preview = N.show === "all"; AN?.setNotice?.(JSON.stringify({ ...N, color: V.color })); ls.set("a-notice", JSON.stringify(N)); clearTimeout(prefT); prefT = setTimeout(() => notifySetup(false), 400); }
 const muted = c => (N.mute[c] || 0) > Date.now();
-function alertIn(m) { if (muted(m.chat) || !N[m.chat === FAMILY ? "group" : "dm"]) return; if (N.inSound) ding(); if (N.inVib) navigator.vibrate?.(60); if (N.inBanner) banner(m); }
+function alertIn(m) { if (muted(m.chat) || !N[m.chat === FAMILY ? "group" : "dm"]) return; if (N.sound) ding(); if (N.vib) navigator.vibrate?.(60); if (N.popup) banner(m); }
 function muteMenu(c) {
   const set = ms => { const x = { ...N.mute }; if (ms) x[c] = Date.now() + ms; else delete x[c]; setN("mute", x); renderList(); if (location.hash === "#notice") route(); toast(ms ? "이 대화의 알림을 껐어요." : "이 대화의 알림을 켰어요."); }, H = 3600000;
   sheet(h("h2", {}, title(c) + " 알림"), muted(c) && item("bell", "알림 켜기", () => set(0)), item("mute", "1시간 끄기", () => set(H)), item("mute", "8시간 끄기", () => set(8 * H)), item("mute", "2일 끄기", () => set(48 * H)), item("mute", "계속 끄기", () => set(876000 * H)));
@@ -576,15 +584,15 @@ function muteMenu(c) {
 let bannerT;
 function banner(m) { // 앱을 보는 중에 다른 방에서 온 메시지
   if (document.hidden || $(".phone")) return; const a = member(m.author); $(".note")?.remove();
-  document.body.append(h("button", { className: "note", role: "status", onclick: () => { $(".note")?.remove(); goChat(m.chat); } }, avatar(null, a),
-    h("div", {}, h("b", {}, m.chat === FAMILY ? "단톡방" : a?.name || ""), h("span", {}, (m.chat === FAMILY ? (a?.name || "") + ": " : "") + (N.preview ? summary(m) : "새 메시지")))));
+  document.body.append(h("button", { className: "note", role: "status", onclick: () => { $(".note")?.remove(); goChat(m.chat); } }, N.show === "none" ? h("img", { className: "av", src: "icon-192.png", alt: "" }) : avatar(null, a),
+    h("div", {}, h("b", {}, N.show === "none" ? "에이" : m.chat === FAMILY ? "단톡방" : a?.name || ""), h("span", {}, N.show === "none" ? "새 메시지" : (m.chat === FAMILY ? (a?.name || "") + ": " : "") + (N.show === "all" ? summary(m) : "새 메시지")))));
   clearTimeout(bannerT); bannerT = setTimeout(() => $(".note")?.remove(), 4500);
 }
 function goChat(c) { if (S.chat || location.hash) location.replace("#" + c); else location.hash = c; }
 const b64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), c => c.charCodeAt(0));
 const canPush = () => !!AN || "Notification" in window && "PushManager" in window && "serviceWorker" in navigator;
 const allowed = () => AN ? AN.notifyOn() : canPush() && Notification.permission === "granted";
-window.onFcmToken = () => S.me && notifySetup(false); window.onNative = () => { tip(); if (S.me) notifySetup(false); if (location.hash === "#notice") route(); };
+window.onFcmToken = () => S.me && notifySetup(false); window.onNative = () => { tip(); if (S.me) notifySetup(false); if (/^#notice/.test(location.hash)) route(); };
 async function nativeSetup(askUser) {
   if (askUser) { ls.set("a-push", "on"); if (!AN.notifyOn()) return AN.askNotify(); }
   if (!AN.notifyOn() || ls.get("a-push") === "off") return; const t = AN.token(); if (!t) return;
@@ -624,29 +632,45 @@ function tip() {
 async function settings() {
   let P = h("div", { className: "body" });
   document.body.append(h("div", { className: "ov set" }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }), h("h1", {}, "설정")), P));
-  const on = allowed() && ls.get("a-push") === "on";
   const opt = (t, s, on, r) => h(on ? "button" : "div", { className: "opt", onclick: on }, h("div", { className: "t" }, t, s && h("small", {}, s)), r);
   const store = h("div", { className: "opt" }, h("div", { className: "t" }, "저장공간", h("small", {}, "확인 중…")));
   P.append(h("h2", {}, "나"), opt("닉네임", S.me.name, () => edit("닉네임 바꾸기", S.me.name, "text", async v => { const { error } = await sb.from("members").update({ name: v.slice(0, 20) }).eq("id", S.me.id); if (error) throw new Error("바꾸지 못했어요."); await sync(); route(); })),
     opt("비밀번호 바꾸기", null, () => edit("새 비밀번호 (4자 이상)", "", "password", async v => { const p = await newPw(S.me.login, v); await fn("setpw", { pw: p }); const { error } = await sb.auth.signInWithPassword({ email: S.me.login + "@a-messenger.invalid", password: p }); if (error) throw new Error("바꿨지만 다시 로그인이 필요해요."); toast("비밀번호를 바꿨어요."); })),
-    opt("알림과 소리", on ? "켜짐" : "꺼짐", () => { location.hash = "notice"; }),
+    opt("알림", "푸시 알림, 소리, 진동, 알림 표시", () => { location.hash = "notice"; }),
+    opt("화면", "글자크기, 배경화면, 알림 색상", () => { location.hash = "view"; }),
     h("h2", {}, "가족"), ...S.members.map(m => { const o = opt(m.name, m.owner ? "관리자" : null, S.me.owner && m.id !== S.me.id ? () => manage(m) : null); o.prepend(avatar(null, m)); return o; }));
-  if (S.me.owner) P.append(opt("배경 사진", "가족 모두의 화면이 함께 바뀌어요.", () => sheet(h("h2", {}, "배경 사진"), item("image", "사진 고르기", () => { const f = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { f.remove(); if (f.files[0]) Bg.set(f.files[0]); } }); document.body.append(f); f.click(); }), Bg.cur?.startsWith("bg-") && item("home", "처음 그림으로 되돌리기", () => Bg.clear()))));
-  P.append(h("h2", {}, "앱"), h("label", { className: "opt" }, h("div", { className: "t" }, "눈 오는 효과"), h("input", { type: "checkbox", className: "sw", role: "switch", checked: Snow.on(), onchange: e => Snow.set(e.target.checked) })), store, opt("버전", VERSION, async () => { await checkUpdate(); toast(S.upd ? "새 버전이 있어요. 가족 화면에서 업데이트해 주세요." : "최신 버전이에요."); }), h("button", { className: "opt", style: { color: "var(--red)" }, onclick: () => ask("로그아웃할까요?", "이 폰에서는 새 메시지 알림이 오지 않아요.", "로그아웃", logout) }, "로그아웃"));
+  P.append(h("h2", {}, "앱"), store, opt("버전", VERSION, async () => { await checkUpdate(); toast(S.upd ? "새 버전이 있어요. 가족 화면에서 업데이트해 주세요." : "최신 버전이에요."); }), h("button", { className: "opt", style: { color: "var(--red)" }, onclick: () => ask("로그아웃할까요?", "이 폰에서는 새 메시지 알림이 오지 않아요.", "로그아웃", logout) }, "로그아웃"));
   const { data } = await sb.rpc("storage_used"); store.replaceChildren(h("div", { className: "t" }, "저장공간", h("small", {}, data == null ? "확인하지 못했어요." : `1GB 중 ${(data / 1048576).toFixed(0)}MB 사용 · 차면 오래된 동영상부터 지워요`), h("div", { className: "meter" }, h("i", { style: { width: Math.min(100, (data || 0) / 10737418.24) + "%" } }))));
 }
+const page = (t, P) => document.body.append(h("div", { className: "ov set" }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }), h("h1", {}, t)), P));
+const line = (t, s, on, off) => h("button", { className: "opt" + (off ? " dimmed" : ""), onclick: on }, h("div", { className: "t" }, t, s && h("small", {}, s)));
 function noticePage() {
-  const P = h("div", { className: "body" }), on = allowed() && ls.get("a-push") === "on";
+  const P = h("div", { className: "body" }), on = allowed() && ls.get("a-push") === "on", wait = AN && !cfg.fb;
   const row = (t, s, v, go) => { const i = h("input", { type: "checkbox", className: "sw", role: "switch", checked: v, onchange: () => go(i.checked) }); return h("label", { className: "opt" }, h("div", { className: "t" }, t, s && h("small", {}, s)), i); };
-  const pick = (k, t) => h("button", { className: "opt", onclick: () => AN.soundSettings ? AN.soundSettings(k) : sheet(h("h2", {}, t + " 바꾸기"), h("p", {}, `휴대폰 설정 → 애플리케이션 → 에이 → 알림 → 알림 카테고리 → ‘${k === "call" ? "걸려 온 전화" : "새 메시지"}’ → 소리에서 고를 수 있어요.`)) }, h("div", { className: "t" }, t, h("small", {}, AN.soundName ? AN.soundName(k) : "처음에는 휴대폰 기본 소리예요")));
-  const sw = (k, t, s) => row(t, s, N[k], v => setN(k, v));
-  document.body.append(h("div", { className: "ov set" }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }), h("h1", {}, "알림과 소리")), P));
-  P.append(row("이 폰의 알림", "앱을 닫아 두어도 알려 줘요", on, async v => { if (v) await notifySetup(true); else { await pushOff(); ls.set("a-push", "off"); } route(); }),
+  const sw = (k, t, s) => row(t, s, N[k], v => { setN(k, v); if (k === "sound") route(); if (k === "vib" && v) navigator.vibrate?.(120); });
+  const pick = (k, t) => line(t, AN?.soundName ? AN.soundName(k) : AN ? "휴대폰 기본" : "기본 알림음", () => !AN ? toast("휴대폰 앱에서 고를 수 있어요.") : AN.pickSound ? AN.pickSound(k) : sheet(h("h2", {}, t + " 바꾸기"), h("p", {}, `휴대폰 설정 → 애플리케이션 → 에이 → 알림 → 알림 카테고리 → ‘${k === "call" ? "걸려 온 전화" : "새 메시지"}’ → 소리에서 고를 수 있어요.`)), !N.sound);
+  page("알림", P);
+  P.append(row("푸시 알림", wait ? "아직 준비 중이라 지금은 앱을 켜 둘 때만 알려 줘요" : "앱을 닫아 두어도 알려 줘요", on, async v => { if (v) await notifySetup(true); else { await pushOff(); ls.set("a-push", "off"); } route(); }),
+    sw("sound", "소리"), pick("msg", "알림음"), sw("vib", "진동"), line("알림 표시", POP[N.popup] + " · " + SHOW[N.show], () => { location.hash = "notice-show"; }),
+    h("h2", {}, "전화"), pick("call", "전화 벨소리"),
     h("h2", {}, "알림 받을 것"), sw("dm", "1:1 대화"), sw("group", "단톡방"), sw("call", "음성통화"),
-    h("h2", {}, "알림창"), sw("preview", "내용 미리보기", "끄면 ‘새 메시지’라고만 나와요"), sw("sound", "소리와 진동"),
-    ...(AN ? [pick("msg", "메시지 알림음"), pick("call", "전화 벨소리")] : []),
-    h("h2", {}, "앱을 보는 중"), sw("inSound", "소리"), sw("inVib", "진동"), sw("inBanner", "위쪽 배너"),
     h("h2", {}, "대화방별"), ...chats().map(c => { const b = h("button", { className: "opt", onclick: () => muteMenu(c) }, avatar(c, c === FAMILY ? null : other(c)), h("div", { className: "t" }, title(c), h("small", {}, muted(c) ? (N.mute[c] - Date.now() > 1e10 ? "계속 꺼짐" : dayName(N.mute[c]) + " " + hm(N.mute[c]) + "까지 꺼짐") : "켜짐"))); return b; }));
+}
+function showPage() { // 알림 표시: 팝업과 내용
+  const P = h("div", { className: "body lined" }), choose = (t, k, o) => sheet(h("h2", {}, t), ...o.map(([v, s]) => h("button", { className: "it", role: "radio", ariaChecked: String(N[k] === v), onclick: () => { $(".sheetbg").remove(); setN(k, v); route(); } }, h("i", { className: "rd" + (N[k] === v ? " on" : "") }), s)));
+  page("알림 표시", P);
+  P.append(line("알림 팝업", POP[N.popup], () => choose("알림 팝업", "popup", [[true, POP.true], [false, POP.false]])), line("알림 내용", SHOW[N.show], () => choose("알림 내용", "show", Object.entries(SHOW))));
+}
+function viewPage() {
+  const P = h("div", { className: "body lined" }), sw = (t, s, v, go) => h("label", { className: "opt" }, h("div", { className: "t" }, t, s && h("small", {}, s)), h("input", { type: "checkbox", className: "sw", role: "switch", checked: v, onchange: e => go(e.target.checked) }));
+  const fs = line("글자크기", V.fs + "pt", () => {
+    const n = h("b", {}, V.fs + "pt"), r = h("input", { type: "range", min: "13", max: "24", step: "1", value: String(V.fs), "aria-label": "글자크기", oninput: () => { setV("fs", +r.value); n.textContent = V.fs + "pt"; fs.querySelector("small").textContent = V.fs + "pt"; } });
+    sheet(h("h2", {}, "글자크기 ", n), h("div", { className: "fsz" }, h("div", { className: "bub" }, "이 크기로 보여요"), r, h("button", { className: "btn flat", onclick: () => { r.value = "16"; r.dispatchEvent(new Event("input")); } }, "기본 크기로")));
+  });
+  const bg = h("button", { className: "opt", onclick: () => !S.me.owner ? toast("배경은 관리자만 바꿀 수 있어요.") : sheet(h("h2", {}, "배경화면"), h("p", {}, "가족 모두의 화면이 함께 바뀌어요."), item("image", "사진 고르기", () => { const f = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { f.remove(); if (f.files[0]) Bg.set(f.files[0]); } }); document.body.append(f); f.click(); }), Bg.cur?.startsWith("bg-") && item("home", "처음 그림으로 되돌리기", () => Bg.clear())) },
+    h("div", { className: "t" }, "배경화면", h("div", { className: "sub" }, h("i", { className: "thumb" }), "사진")));
+  const dot = h("i", { className: "dot", style: { background: V.color } }), col = h("button", { className: "opt", onclick: () => sheet(h("h2", {}, "알림 색상"), h("div", { className: "pal" }, ...["#1f7ebd", "#e0559b", "#d9434a", "#d0661a", "#2f8f55", "#17868f", "#7a5fd0", "#5d6b78"].map((c, i) => h("button", { style: { background: c }, "aria-label": ["하늘", "핑크", "빨강", "주황", "초록", "청록", "보라", "회색"][i], onclick: () => { $(".sheetbg").remove(); setV("color", c); dot.style.background = c; } }, V.color === c ? icon("one") : "")))) }, h("div", { className: "t" }, "알림 색상", h("div", { className: "sub" }, dot)));
+  page("화면", P); P.append(fs, bg, sw("화면 배치 자동 맞춤", "화면이 넓으면 가족 목록과 채팅창을 나란히 보여 줘요", V.auto, v => setV("auto", v)), col, sw("눈 오는 효과", null, Snow.on(), v => Snow.set(v)));
 }
 function edit(t, v, type, save) { const i = h("input", { className: "in", type, value: v, id: "edit" }), go = async () => { if (!i.value.trim()) return; try { await save(i.value.trim()); $(".sheetbg")?.remove(); } catch (e) { toast(e.message); } }; sheet(h("h2", {}, t), i, h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn", onclick: go }, "저장"))); i.onkeydown = e => e.key === "Enter" && go(); i.focus(); }
 async function newPw(login, v) { if (v.length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요."); return Crypt.password(login, v); }

@@ -77,7 +77,7 @@ function installScreen() { // 안드로이드 브라우저에서 열면 앱부�
       h("p", { className: "hint" }, "‘출처를 알 수 없는 앱’ 안내가 나오면 설정에서 허용을 켜고 돌아오세요."),
       v ? h("p", { className: "step" }, "2. 설치가 끝나면 여기로 돌아와 누르세요.") : h("p", { className: "step" }, "2. 설치가 끝나면 홈 화면에서 에이를 여세요."),
       v && h("a", { className: "btn", href: "amessenger://join/" + v.code + (v.key ? "." + v.key : "") }, "앱에서 시작하기")]))));
-  if (kakao) location.href = out;
+  if (kakao) setTimeout(() => { location.href = out; }, 400);
 }
 function loginScreen(err) { // 가입과 로그인을 한 화면에서. 처음이면 자동으로 가입된다
   const now = readInvite(location.hash); if (now) { invite = now; history.replaceState(null, "", "./"); }
@@ -672,7 +672,7 @@ const Snow = {
     const step = t => {
       this.raf = requestAnimationFrame(step); if (document.hidden || t - last < 33) return; const dt = Math.min(.1, (t - last) / 1000); last = t; g.clearRect(0, 0, W, H);
       const dark = matchMedia("(prefers-color-scheme:dark)").matches || !!$(".phone,.view");
-      for (const f of F) { f.y += f.v * dt; f.a += dt; if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; } const x = f.x + Math.sin(f.a) * f.w; g.globalAlpha = f.o; g.beginPath(); g.arc(x, f.y, f.r, 0, 6.3); g.fillStyle = "#fff"; g.fill(); if (!dark) { g.globalAlpha = f.o * .75; g.lineWidth = .8; g.strokeStyle = "#dc9fb4"; g.stroke(); } }
+      for (const f of F) { f.y += f.v * dt; f.a += dt; if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; } const x = f.x + Math.sin(f.a) * f.w; g.fillStyle = dark ? "#fff" : "#e6b3c4"; g.globalAlpha = f.o * .3; g.beginPath(); g.arc(x, f.y, f.r * 1.9, 0, 6.3); g.fill(); g.globalAlpha = f.o; g.beginPath(); g.arc(x, f.y, f.r, 0, 6.3); g.fill(); }
     }; this.raf = requestAnimationFrame(step);
   },
 };

@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.40";
+const VERSION = "1.41";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -638,7 +638,7 @@ const SHOW = { all: "이름 + 메시지", name: "이름만", none: "내용 숨�
 AN?.setNotice?.(JSON.stringify({ ...N, color: V.color }));
 let prefT; function setN(k, v) { N[k] = v; N.preview = N.show === "all"; AN?.setNotice?.(JSON.stringify({ ...N, color: V.color })); ls.set("a-notice", JSON.stringify(N)); clearTimeout(prefT); prefT = setTimeout(() => notifySetup(false), 400); }
 const muted = c => (N.mute[c] || 0) > Date.now();
-function alertIn(m) { if (muted(m.chat) || !N[m.chat === FAMILY ? "group" : "dm"]) return; if (N.sound) ding(); if (N.vib) navigator.vibrate?.(60); if (N.popup) banner(m); }
+function alertIn(m) { if (ls.get("a-push") === "off" || muted(m.chat) || !N[m.chat === FAMILY ? "group" : "dm"]) return; if (N.sound) ding(); if (N.vib) navigator.vibrate?.(60); if (N.popup) banner(m); }
 function muteMenu(c) {
   const set = ms => { const x = { ...N.mute }; if (ms) x[c] = Date.now() + ms; else delete x[c]; setN("mute", x); renderList(); if (location.hash === "#notice") route(); toast(ms ? "이 대화의 알림을 껐어요." : "이 대화의 알림을 켰어요."); }, H = 3600000;
   sheet(h("h2", {}, title(c) + " 알림"), muted(c) && item("bell", "알림 켜기", () => set(0)), item("mute", "1시간 끄기", () => set(H)), item("mute", "8시간 끄기", () => set(8 * H)), item("mute", "2일 끄기", () => set(48 * H)), item("mute", "계속 끄기", () => set(876000 * H)));
@@ -656,25 +656,31 @@ const canPush = () => !!AN || "Notification" in window && "PushManager" in windo
 const allowed = () => AN ? AN.notifyOn() : canPush() && Notification.permission === "granted";
 window.onFcmToken = () => S.me && notifySetup(false); window.onNative = () => { tip(); if (S.me) notifySetup(false); if (/^#notice/.test(location.hash)) route(); };
 const pushSub = () => { try { return JSON.parse(AN.token()); } catch { return null; } };
+const wantPush = () => ls.get("a-push") !== "off" && ls.get("a-bgpush") !== "off"; // 푸시 알림, 앱을 꺼도 알림 받기
 async function nativeSetup(askUser) {
   if (askUser) { ls.set("a-push", "on"); if (!AN.notifyOn()) return AN.askNotify(); }
   // 처음에는 휴대폰의 알림 설정을 그대로 따른다. 허용 여부를 아직 안 정한 폰에는 휴대폰의 허용 창을 한 번만 띄운다
-  if (ls.get("a-push") === "off") return; if (!AN.notifyOn()) { if (!ls.get("a-asked")) { ls.set("a-asked", "1"); AN.askNotify(); } return; } ls.set("a-asked", "1"); if (!AN.pushKey) return;
+  if (!wantPush()) return pushOff(); if (!AN.notifyOn()) { if (!ls.get("a-asked")) { ls.set("a-asked", "1"); AN.askNotify(); } return; } ls.set("a-asked", "1"); if (!AN.pushKey) return;
   try { AN.pushKey((await fn("vapid")).key); } catch { return; } const sub = pushSub(); if (!sub) return; // 등록이 끝나면 onFcmToken 으로 다시 온다
-  try { await fn("subscribe", { sub, prefs: N }); ls.set("a-push", "on"); } catch { if (askUser) toast("알림을 켜지 못했어요."); }
+  try { await fn("subscribe", { sub, prefs: N }); ls.set("a-unsub", null); if (!wantPush()) return pushOff(); ls.set("a-push", "on"); } catch { if (askUser) toast("알림을 켜지 못했어요."); }
 }
 async function notifySetup(askUser) {
   if (AN) return nativeSetup(askUser);
   if (!canPush()) { if (askUser) toast(/iPhone|iPad/.test(navigator.userAgent) ? "아이폰은 공유 버튼에서 ‘홈 화면에 추가’한 뒤 켤 수 있어요." : "이 브라우저는 알림을 지원하지 않아요."); return; }
   if (Notification.permission !== "granted") { if (!askUser) return; if (await Notification.requestPermission() !== "granted") return toast("폰 설정에서 이 앱의 알림을 허용해 주세요."); }
-  if (!askUser && ls.get("a-push") === "off") return;
+  if (askUser) ls.set("a-push", "on"); if (!wantPush()) return pushOff();
   try {
     const reg = await navigator.serviceWorker.ready, key = b64((await fn("vapid")).key); let s = await reg.pushManager.getSubscription();
     if (s && String(new Uint8Array(s.options.applicationServerKey || 0)) !== String(key)) { await s.unsubscribe(); s = null; }
-    s ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); await fn("subscribe", { sub: s.toJSON(), prefs: N }); ls.set("a-push", "on"); if (askUser) toast("알림을 켰어요.");
+    s ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); await fn("subscribe", { sub: s.toJSON(), prefs: N }); ls.set("a-unsub", null); if (!wantPush()) return pushOff(); ls.set("a-push", "on"); if (askUser) toast("알림을 켰어요.");
   } catch (e) { if (askUser) toast("알림을 켜지 못했어요."); }
 }
-async function pushOff() { if (AN) { const s = pushSub(); return s && fn("unsubscribe", { endpoint: s.endpoint }).catch(() => { }); } const s = await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription(); if (s) { await fn("unsubscribe", { endpoint: s.endpoint }).catch(() => { }); await s.unsubscribe(); } }
+async function pushOff() { // 서버에서 이 폰의 알림 주소를 지운다. 인터넷이 없어 못 지웠으면 다음에 앱을 열 때 다시 지운다
+  try {
+    if (AN) { const s = pushSub(); if (!s || ls.get("a-unsub") === s.endpoint) return; await fn("unsubscribe", { endpoint: s.endpoint }); ls.set("a-unsub", s.endpoint); return; }
+    const s = await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription(); if (s) { await fn("unsubscribe", { endpoint: s.endpoint }).catch(() => { }); await s.unsubscribe(); }
+  } catch { }
+}
 
 /* ---------- 처음 한 번만 나오는 안내: 앱 추가 → 알림 켜기 ---------- */
 let installEv; const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
@@ -708,8 +714,11 @@ function noticePage() {
   const row = (t, s, v, go) => { const i = h("input", { type: "checkbox", className: "sw", role: "switch", checked: v, onchange: () => go(i.checked) }); return h("label", { className: "opt" }, h("div", { className: "t" }, t, s && h("small", {}, s)), i); };
   const sw = (k, t, s) => row(t, s, N[k], v => { setN(k, v); if (k === "sound") route(); if (k === "vib" && v) navigator.vibrate?.(120); });
   const pick = (k, t) => line(t, AN?.soundName ? AN.soundName(k) : AN ? "휴대폰 기본" : "기본 알림음", () => !AN ? toast("휴대폰 앱에서 고를 수 있어요.") : AN.pickSound ? AN.pickSound(k) : sheet(h("h2", {}, t + " 바꾸기"), h("p", {}, "새 앱에서는 여기에서 휴대폰 소리를 바로 고를 수 있어요. 새 앱을 받은 뒤 지금 앱을 지우고 설치해 주세요."), h("div", { className: "acts" }, h("button", { className: "btn", onclick: () => AN.openApk() }, "새 앱 받기"))), !N.sound);
+  const bgOn = on && ls.get("a-bgpush") !== "off", bg = row("앱을 꺼도 알림 받기", wait ? "새 앱을 설치하면 쓸 수 있어요" : bgOn ? "앱을 꺼도 메시지와 전화를 알려 줘요" : "앱을 켜 둘 때만 알려 줘요", bgOn && !wait, async v => { ls.set("a-bgpush", v ? null : "off"); if (v) await notifySetup(true); else await pushOff(); route(); });
+  if (!on || wait) { bg.classList.add("dimmed"); bg.querySelector("input").disabled = true; }
   page("알림", P);
-  P.append(row("푸시 알림", wait ? "아직 준비 중이라 지금은 앱을 켜 둘 때만 알려 줘요" : "앱을 닫아 두어도 알려 줘요", on, async v => { if (v) await notifySetup(true); else { await pushOff(); ls.set("a-push", "off"); } route(); }),
+  P.append(row("푸시 알림", on ? "" : "꺼져 있어서 메시지 알림이 하나도 안 와요", on, async v => { if (v) await notifySetup(true); else { ls.set("a-push", "off"); await pushOff(); } route(); }),
+    bg,
     sw("sound", "소리"), pick("msg", "알림음"), sw("vib", "진동"), line("알림 표시", POP[N.popup] + " · " + SHOW[N.show], () => { location.hash = "notice-show"; }),
     h("h2", {}, "전화"), pick("call", "전화 벨소리"), AN?.needFullScreen() ? line("전체 화면으로 울리기", "꺼져 있어요. 누르면 켜요.", () => AN.askFullScreen()) : "");
 }

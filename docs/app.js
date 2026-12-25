@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.8";
+const VERSION = "1.9";
 const COLORS = ["#b8687f", "#7f8f6a", "#8a75a8", "#c08a5e", "#5f8a9a", "#a86a94"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -225,7 +225,7 @@ function familyList(L) {
 function renderList() {
   const L = $(".list"); if (!L || !S.me) return;
   const t = chats().reduce((a, c) => a + unread(c), 0); document.title = t ? `(${t}) 에이` : "에이"; navigator.setAppBadge?.(t).catch(() => { });
-  $(".side h1").textContent = tab === "family" ? "가족" : "채팅"; document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.getAttribute("data-t") === tab)); const em = $(".tabs em"); em.hidden = !t; em.textContent = t > 99 ? "99+" : t;
+  $(".side h1").textContent = tab === "family" ? `우리가족 - ${S.members.length}명` : "채팅"; document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.getAttribute("data-t") === tab)); const em = $(".tabs em"); em.hidden = !t; em.textContent = t > 99 ? "99+" : t;
   if (tab === "family") return familyList(L);
   const rows = chats().map(c => ({ c, m: list(c).at(-1) })).sort((a, b) => (b.m?.created_at || "").localeCompare(a.m?.created_at || "") || 0); // 대화가 없으면 가족방, 아빠, 엄마, 오빠, 동생 순서 그대로
   L.replaceChildren(...rows.map(({ c, m }) => {

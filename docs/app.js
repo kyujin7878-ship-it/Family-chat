@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.23";
+const VERSION = "1.24";
 const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -102,22 +102,31 @@ function loginScreen(err) { // 가입과 로그인을 한 화면에서. 처음�
         try { await fn("signup", { code: cfg.test.code, name: cfg.family[v.who], login, pw: auth, check: await Crypt.check() }); } catch (x) { throw x.message === "taken" ? new Error("비밀번호가 맞지 않아요.") : x; }
         if (!await signIn(auth)) throw new Error("다시 시도해 주세요.");
       }
-      await Crypt.save(); ls.set("a-login", v.who);
+      await Crypt.save(); ls.set("a-login", v.who); keep(login, auth);
       await enter();
     } catch (x) { E.textContent = x.message; f.go.disabled = false; }
   }
 }
 
+// 로그아웃 버튼을 누르기 전에는 로그인이 풀리지 않게 한다. 비밀번호가 아니라 거기서 만든 로그인 값만 폰에 둔다
+function keep(login, auth) { ls.set("a-auto", login ? JSON.stringify({ login, auth }) : null); }
+async function relogin() { // true: 다시 로그인됨, false: 로그인 화면으로, null: 인터넷 문제라 기다림
+  let a; try { a = JSON.parse(ls.get("a-auto")); } catch { } if (!a) return ls.get("a-auth") ? null : false;
+  const { error } = await sb.auth.signInWithPassword({ email: a.login + "@a-messenger.invalid", password: a.auth }).catch(e => ({ error: e }));
+  if (!error) return true; if (error.code !== "invalid_credentials" && !/invalid login/i.test(error.message || "")) return null; keep(null); return false; // 비밀번호가 바뀌었거나 내보내진 경우
+}
 async function enter() {
-  const { data: { session } } = await sb.auth.getSession();
-  if (!Crypt.has()) await Crypt.load();
-  if (!session) return loginScreen();
+  let { data: { session } } = await sb.auth.getSession();
+  if (!Crypt.has()) await Crypt.load(); if (!Crypt.has() && cfg.test) { Crypt.useText(cfg.test.key); await Crypt.save().catch(() => { }); }
+  if (!session) { const r = await relogin(); if (r === null) return retryLater(); if (!r) return loginScreen(); ({ data: { session } } = await sb.auth.getSession()); if (!session) return retryLater(); }
   if (!Crypt.has()) { await sb.auth.signOut({ scope: "local" }); return loginScreen("다시 로그인해 주세요."); }
   await sb.realtime.setAuth();
   const { data, error } = await sb.from("members").select("*").order("login");
   if (error) { shell(); return retryLater(); }
   S.members = data; S.me = data.find(m => m.id === session.user.id);
-  if (!S.me) { await sb.auth.signOut({ scope: "local" }); return loginScreen("가족 명단에 없는 아이디예요."); }
+  if (!S.me) { // 정말 내보내진 것인지 서버에 확인한 뒤에만 로그아웃한다
+    const gone = await fn("vapid").then(() => false, x => /가족만/.test(x.message)); if (!gone) return retryLater();
+    keep(null); await sb.auth.signOut({ scope: "local" }); return loginScreen("가족 명단에 없는 아이디예요."); }
   $(".login")?.remove(); $("#app").style.display = "";
   AN?.setKey(Crypt.text());
   shell(); await sync(); listen(); route(); notifySetup(false); announce(); Bg.load();
@@ -654,7 +663,7 @@ async function settings() {
   document.body.append(h("div", { className: "ov set" }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }), h("h1", {}, "설정")), P));
   const opt = (t, s, on, r) => h(on ? "button" : "div", { className: "opt", onclick: on }, h("div", { className: "t" }, t, s && h("small", {}, s)), r);
   P.append(h("h2", {}, "나"), opt("닉네임", S.me.name, () => edit("닉네임 바꾸기", S.me.name, "text", async v => { const { error } = await sb.from("members").update({ name: v.slice(0, 20) }).eq("id", S.me.id); if (error) throw new Error("바꾸지 못했어요."); await sync(); route(); })),
-    opt("비밀번호 바꾸기", null, () => edit("새 비밀번호 (4자 이상)", "", "password", async v => { const p = await newPw(S.me.login, v); await fn("setpw", { pw: p }); const { error } = await sb.auth.signInWithPassword({ email: S.me.login + "@a-messenger.invalid", password: p }); if (error) throw new Error("바꿨지만 다시 로그인이 필요해요."); toast("비밀번호를 바꿨어요."); })),
+    opt("비밀번호 바꾸기", null, () => edit("새 비밀번호 (4자 이상)", "", "password", async v => { const p = await newPw(S.me.login, v); await fn("setpw", { pw: p }); const { error } = await sb.auth.signInWithPassword({ email: S.me.login + "@a-messenger.invalid", password: p }); if (error) throw new Error("바꿨지만 다시 로그인이 필요해요."); keep(S.me.login, p); toast("비밀번호를 바꿨어요."); })),
     opt("알림", "푸시 알림, 소리, 진동, 알림 표시", () => { location.hash = "notice"; }),
     opt("화면", "글자크기, 배경화면, 알림 색상", () => { location.hash = "view"; }),
     opt("미디어", "동영상 자동 재생, 사진 화질, 저장공간", () => { location.hash = "media"; }),
@@ -699,7 +708,7 @@ async function mediaPage() {
 function edit(t, v, type, save) { const i = h("input", { className: "in", type, value: v, id: "edit" }), go = async () => { if (!i.value.trim()) return; try { await save(i.value.trim()); $(".sheetbg")?.remove(); } catch (e) { toast(e.message); } }; sheet(h("h2", {}, t), i, h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn", onclick: go }, "저장"))); i.onkeydown = e => e.key === "Enter" && go(); i.focus(); }
 async function newPw(login, v) { if (v.length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요."); return Crypt.password(login, v); }
 function manage(m) { sheet(h("h2", {}, m.name), item("gear", "비밀번호를 0000으로 되돌리기", async () => { try { await fn("resetpw", { uid: m.id, pw: await Crypt.password(m.login, FIRST) }); toast(m.name + "님의 비밀번호가 0000이 됐어요."); } catch (e) { toast(e.message); } }), item("trash", "내보내기", () => ask(m.name + "님을 내보낼까요?", "더는 로그인할 수 없어요. 보낸 메시지는 남아요.", "내보내기", async () => { try { await fn("remove", { uid: m.id }); await sync(); route(); } catch (e) { toast(e.message); } }), true)); }
-async function logout() { await Call.leave(); await pushOff().catch(() => { }); await sb.auth.signOut({ scope: "local" }); try { await caches.delete("a-media"); } catch { } ls.set("a-bg", null); ls.set("a-bgk", null); history.replaceState(null, "", "./"); location.reload(); }
+async function logout() { keep(null); await Call.leave(); await pushOff().catch(() => { }); await sb.auth.signOut({ scope: "local" }); try { await caches.delete("a-media"); } catch { } ls.set("a-bg", null); ls.set("a-bgk", null); history.replaceState(null, "", "./"); location.reload(); }
 
 /* ---------- 가족 배경 사진 ---------- */
 const Bg = { // 암호화해서 비공개 저장소에 둔다. 공개된 앱 파일에는 넣지 않는다

@@ -17,7 +17,7 @@ final class Ring {
         Intent full = new Intent(c, RingActivity.class).putExtra("chat", ch).putExtra("title", title).putExtra("body", body).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         int f = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE; PendingIntent fp = PendingIntent.getActivity(c, 78, full, f);
         PendingIntent no = PendingIntent.getBroadcast(c, 79, new Intent(c, ActionReceiver.class).putExtra("chat", ch).setData(Uri.parse("no:" + ch)), f);
-        String name = title == null ? "가족" : title.replace("님의 음성통화", "");
+        String name = title == null ? "가족" : title.replace("님의 음성통화", ""); if ("family".equals(ch)) { name += " - 전체전화"; body = "눌러서 받기"; }
         Notification n = new NotificationCompat.Builder(c, App.channel(c, true)).setSmallIcon(R.drawable.badge).setColor(App.prefs(c).getInt("color", 0xFFC43D75)).setContentTitle(title).setContentText(body)
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(new Person.Builder().setName(name).setImportant(true).build(), no, answer(c, ch)))
             .setCategory(NotificationCompat.CATEGORY_CALL).setPriority(NotificationCompat.PRIORITY_MAX).setOngoing(true).setTimeoutAfter(45000).setContentIntent(fp).setFullScreenIntent(fp, true).build();

@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.44";
+const VERSION = "1.45";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -720,9 +720,10 @@ function noticePage() {
   page("알림", P);
   P.append(row("푸시 알림", on ? "" : "꺼져 있어서 메시지 알림이 하나도 안 와요", on, async v => { if (v) await notifySetup(true); else { ls.set("a-push", "off"); await pushOff(); } route(); }),
     bg,
-    bgOn && !wait ? line("알림 시험", "누르고 앱을 끄면 8초 뒤에 알림이 와요", async () => {
+    bgOn && !wait && AN ? line("알림 시험", "누르고 앱을 끄면 8초 뒤에 알림이 와요" + (AN.lastPush ? " · 마지막으로 받은 때: " + (+AN.lastPush() ? dayName(+AN.lastPush()) + " " + hm(+AN.lastPush()) : "아직 없음") : ""), async () => {
       try { await notifySetup(false); const { data, error } = await sb.functions.invoke("pushtest", { body: {} }); if (error || data.error) throw 0; toast(data.phones ? "8초 뒤에 알림이 와요. 지금 앱을 꺼 보세요." : "이 폰이 아직 알림에 등록되지 않았어요. 앱을 껐다 켠 뒤 다시 해 주세요."); } catch { toast("시험하지 못했어요. 인터넷을 확인해 주세요."); }
     }) : "",
+    AN?.batteryOk && !AN.batteryOk() ? line("절전에서 빼기", "켜 두지 않으면 알림이 늦거나 안 올 수 있어요. 누르면 켜요", () => AN.askBattery()) : "",
     sw("sound", "소리"), pick("msg", "알림음"), sw("vib", "진동"), line("알림 표시", POP[N.popup] + " · " + SHOW[N.show], () => { location.hash = "notice-show"; }),
     h("h2", {}, "전화"), pick("call", "전화 벨소리"), AN?.needFullScreen() ? line("전체 화면으로 울리기", "꺼져 있어요. 누르면 켜요.", () => AN.askFullScreen()) : "");
 }
@@ -751,24 +752,27 @@ async function mediaPage() {
 function edit(t, v, type, save) { const i = h("input", { className: "in", type, value: v, id: "edit" }), go = async () => { if (!i.value.trim()) return; try { await save(i.value.trim()); $(".sheetbg")?.remove(); } catch (e) { toast(e.message); } }; sheet(h("h2", {}, t), i, h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn", onclick: go }, "저장"))); i.onkeydown = e => e.key === "Enter" && go(); i.focus(); }
 async function newPw(login, v) { if (v.length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요."); return Crypt.password(login, v); }
 function manage(m) { sheet(h("h2", {}, m.name), item("gear", "비밀번호를 0000으로 되돌리기", async () => { try { await fn("resetpw", { uid: m.id, pw: await Crypt.password(m.login, FIRST) }); toast(m.name + "님의 비밀번호가 0000이 됐어요."); } catch (e) { toast(e.message); } }), item("trash", "내보내기", () => ask(m.name + "님을 내보낼까요?", "더는 로그인할 수 없어요. 보낸 메시지는 남아요.", "내보내기", async () => { try { await fn("remove", { uid: m.id }); await sync(); route(); } catch (e) { toast(e.message); } }), true)); }
-async function logout() { keep(null); await Call.leave(); await pushOff().catch(() => { }); try { await sb.from("members").update({ active: false }).eq("id", S.me.id); } catch { } await sb.auth.signOut({ scope: "local" }); try { await caches.delete("a-media"); } catch { } ls.set("a-bg", null); ls.set("a-bgk", null); history.replaceState(null, "", "./"); location.reload(); }
+async function logout() { keep(null); await Call.leave(); await pushOff().catch(() => { }); try { await sb.from("members").update({ active: false }).eq("id", S.me.id); } catch { } await sb.auth.signOut({ scope: "local" }); try { await caches.delete("a-media"); } catch { } ls.set("a-bg", null); ls.set("a-bgk", null); ls.set("a-nbg", null); AN?.setBg?.(""); history.replaceState(null, "", "./"); location.reload(); }
 
 /* ---------- 가족 배경 사진 ---------- */
 const Bg = { // 암호화해서 비공개 저장소에 둔다. 공개된 앱 파일에는 넣지 않는다
   box: () => sb.storage.from("media"),
   async names() { const { data, error } = await this.box().list(FAMILY, { search: "bg-", limit: 100 }); if (error) throw error; return data.map(f => f.name).filter(n => /^bg-\d+$/.test(n)).sort().reverse(); },
   show(url) { if (this.url) URL.revokeObjectURL(this.url); this.url = url; document.body.classList.toggle("photo", !!url); url ? document.body.style.setProperty("--photo", `url("${url}")`) : document.body.style.removeProperty("--photo"); },
+  async native(id, blob) { // 앱이 꺼져 있을 때 뜨는 전화 화면에도 같은 그림을 쓰도록 폰에 넘긴다
+    if (!AN?.setBg || ls.get("a-nbg") === id) return; const u = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); if (AN.setBg(btoa(s))) ls.set("a-nbg", id);
+  },
   async open(n) {
     if (n === this.cur) return; const key = "https://media.local/family/" + n; let c, enc; try { c = await caches.open("a-media"); enc = await (await c.match(key))?.blob(); } catch { }
     if (!enc) { const { data, error } = await this.box().download(FAMILY + "/" + n); if (error) throw error; enc = data; try { await c?.put(key, new Response(enc)); } catch { } }
-    this.show(URL.createObjectURL(await Crypt.openFile(FAMILY, enc, "bg|" + n, "image/jpeg"))); this.cur = n; ls.set("a-bg", n);
+    const b = await Crypt.openFile(FAMILY, enc, "bg|" + n, "image/jpeg"); this.show(URL.createObjectURL(b)); this.cur = n; ls.set("a-bg", n); this.native(n, b).catch(() => { });
   },
   async base() { // 기본 그림. 파일은 잠겨 있고, 여는 열쇠는 로그인한 가족만 서버에서 받는다
     if (this.cur === "base") return; const url = "https://media.local/bg-1"; let c, enc, k = ls.get("a-bgk"); try { c = await caches.open("a-media"); enc = await (await c.match(url))?.arrayBuffer(); } catch { }
     if (!k) { const { data, error } = await sb.rpc("bg_key"); if (error || !data) throw error || 0; k = data; }
     if (!enc) { const r = await fetch("bg.bin"); if (!r.ok) throw 0; enc = await r.arrayBuffer(); try { await c?.put(url, new Response(enc)); } catch { } }
     const u = new Uint8Array(enc), key = await crypto.subtle.importKey("raw", b64(k), "AES-GCM", false, ["decrypt"]), out = await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.subarray(0, 12), additionalData: new TextEncoder().encode("a-bg-1") }, key, u.subarray(12));
-    this.show(URL.createObjectURL(new Blob([out], { type: "image/jpeg" }))); this.cur = "base"; ls.set("a-bgk", k); ls.set("a-bg", null);
+    const b = new Blob([out], { type: "image/jpeg" }); this.show(URL.createObjectURL(b)); this.cur = "base"; ls.set("a-bgk", k); ls.set("a-bg", null); this.native("base", b).catch(() => { });
   },
   async load() {
     if (!this.cur && ls.get("a-bg")) await this.open(ls.get("a-bg")).catch(() => { }); else if (!this.cur && ls.get("a-bgk")) await this.base().catch(() => { });

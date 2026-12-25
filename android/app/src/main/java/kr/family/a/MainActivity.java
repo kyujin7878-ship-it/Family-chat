@@ -91,6 +91,10 @@ public class MainActivity extends Activity {
     class Bridge {
         @JavascriptInterface public int version() { return BuildConfig.VERSION_CODE; }
         @JavascriptInterface public void pushKey(String k) { if (k != null && k.matches("[A-Za-z0-9_-]{87}=?")) runOnUiThread(() -> App.register(getApplicationContext(), k.substring(0, 87))); }
+        @JavascriptInterface public boolean setBg(String b) { File f = new File(getFilesDir(), "ring.jpg"); if (b == null || b.isEmpty()) return f.delete(); if (b.length() > 6000000) return false; try (OutputStream o = new FileOutputStream(f)) { o.write(Base64.decode(b, Base64.DEFAULT)); return true; } catch (IOException | IllegalArgumentException e) { return false; } }
+        @JavascriptInterface public String lastPush() { long t = App.prefs(MainActivity.this).getLong("lastpush", 0); return t == 0 ? "" : String.valueOf(t); }
+        @JavascriptInterface public boolean batteryOk() { return getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()); }
+        @SuppressLint("BatteryLife") @JavascriptInterface public void askBattery() { runOnUiThread(() -> { try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } }); }
         @JavascriptInterface public String token() { return App.prefs(MainActivity.this).getString("sub", ""); }
         @JavascriptInterface public void setKey(String k) { App.prefs(MainActivity.this).edit().putString("key", k).apply(); }
         @JavascriptInterface public boolean notifyOn() { return NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled(); }

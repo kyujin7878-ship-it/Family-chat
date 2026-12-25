@@ -24,6 +24,7 @@ public class PushService extends org.unifiedpush.android.connector.PushService {
     }
 
     @Override public void onMessage(PushMessage msg, String instance) {
+        App.prefs(this).edit().putLong("lastpush", System.currentTimeMillis()).apply(); android.util.Log.i("A", "push " + msg.getDecrypted());
         if (!msg.getDecrypted()) return; Map<String, String> d = new HashMap<>();
         try { JSONObject j = new JSONObject(new String(msg.getContent(), java.nio.charset.StandardCharsets.UTF_8)); for (Iterator<String> i = j.keys(); i.hasNext(); ) { String k = i.next(); if (!j.isNull(k)) d.put(k, j.getString(k)); } } catch (org.json.JSONException e) { return; }
         long sent = System.currentTimeMillis(); try { sent = Long.parseLong(d.getOrDefault("t", "")); } catch (NumberFormatException e) { /* 지금 시각 */ }

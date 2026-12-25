@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.46";
+const VERSION = "1.47";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -48,7 +48,7 @@ const member = id => S.members.find(m => m.id === id);
 const dm = id => [S.me.id, id].sort().join("_");
 const chats = () => [FAMILY, ...S.members.filter(m => m.id !== S.me.id).map(m => dm(m.id))];
 const other = chat => member(chat.split("_").find(i => i !== S.me.id));
-const title = chat => chat === FAMILY ? "단톡방" : other(chat)?.name || "나간 가족";
+const title = chat => chat === FAMILY ? "헌이네톡방" : other(chat)?.name || "나간 가족";
 const list = chat => S.msgs.get(chat) || [];
 const summary = m => m.kind === "image" ? (m.body || "사진") : m.kind === "video" ? (m.body || "동영상") : m.kind === "call" ? "보이스톡" : m.body;
 const color = m => COLORS[((parseInt(m?.login?.slice(6)) || 1) - 1) % COLORS.length];
@@ -208,7 +208,7 @@ function markRead() {
   navigator.serviceWorker?.ready.then(r => r.getNotifications({ tag: "msg" + c })).then(n => n?.forEach(x => x.close())).catch(() => { });
 }
 // 아직 안 읽은 사람 수 (말풍선 옆 숫자)
-const left = m => m.kind === "call" || m.state ? 0 : (m.chat === FAMILY ? S.members : S.members.filter(o => m.chat.includes(o.id))).filter(o => o.id !== m.author && Date.parse(S.reads.get(m.chat + o.id) || 0) < Date.parse(m.created_at)).length + (m.chat === FAMILY ? Math.max(0, cfg.family.length - S.members.length) : 0); // 단톡방은 늘 네 명 기준: 3 → 2 → 1 → 없음
+const left = m => m.kind === "call" || m.state ? 0 : (m.chat === FAMILY ? S.members : S.members.filter(o => m.chat.includes(o.id))).filter(o => o.id !== m.author && Date.parse(S.reads.get(m.chat + o.id) || 0) < Date.parse(m.created_at)).length + (m.chat === FAMILY ? Math.max(0, cfg.family.length - S.members.length) : 0); // 헌이네톡방은 늘 네 명 기준: 3 → 2 → 1 → 없음
 
 /* ---------- 화면 틀 ---------- */
 function shell() {
@@ -239,7 +239,7 @@ function renderList() {
   const L = $(".list"); if (!L || !S.me) return;
   const t = unread(FAMILY); document.title = t ? `(${t}) 헌이네톡` : "헌이네톡"; navigator.setAppBadge?.(t).catch(() => { });
   $(".side h1").textContent = `우리가족 - ${S.members.length}명`; $(".tabs [data-t=family]").classList.add("on");
-  const e = $(".tabs [data-t=chats] em"); e.hidden = !t; e.textContent = t > 99 ? "99+" : t; // 단톡방의 안 읽은 수
+  const e = $(".tabs [data-t=chats] em"); e.hidden = !t; e.textContent = t > 99 ? "99+" : t; // 헌이네톡방의 안 읽은 수
   familyList(L);
 }
 
@@ -302,7 +302,7 @@ function callMenu() { // 나를 뺀 가족에게 한 명씩, 또는 모두에게
   sheet(h("h2", {}, "음성통화"), ...who.map(m => { const a = avatar(null, m), on = m.id && online(m.id); a.classList.add("lamp", on ? "on" : "off"); return row(a, m.name, on ? "접속 중" : "", () => Call.start(dm(m.id)), !m.id); }),
     row(null, "전체 통화", who.map(m => m.name).join(", "), () => Call.start(FAMILY), S.members.length < 2));
 }
-function menList() { // 단톡방에서 @ 를 치면 가족 이름을 보여 준다
+function menList() { // 헌이네톡방에서 @ 를 치면 가족 이름을 보여 준다
   const L = $(".mens"), b = $("#msg"); if (!L || !b) return; const q = S.chat === FAMILY && /(?:^|\s)@([^\s@]*)$/.exec(b.value.slice(0, b.selectionStart));
   const who = q ? [...S.members.filter(m => m.id !== S.me.id), { name: ALL }].filter(m => m.name.startsWith(q[1])) : []; L.hidden = !who.length;
   L.replaceChildren(...who.map(m => h("button", { type: "button", onpointerdown: e => e.preventDefault(), onclick: () => mention(m.name, q[1].length + 1) }, m.id ? avatar(null, m) : avatar(FAMILY), m.name)));
@@ -314,7 +314,7 @@ function linkify(t) { const out = []; let i = 0; for (const m of t.matchAll(/htt
 function renderMsgs() {
   const W = $(".wall"), c = S.chat; if (!W || !c) return;
   const out = [h("div", { className: "sp" })], keep = new Map(); let day, prev;
-  const base = list(c), from = S.more.get(c) && base[0]?.created_at; // 1:1 통화 기록은 통화한 두 사람의 단톡방 화면에만 섞어 보여 준다
+  const base = list(c), from = S.more.get(c) && base[0]?.created_at; // 1:1 통화 기록은 통화한 두 사람의 헌이네톡방 화면에만 섞어 보여 준다
   const own = chats().filter(x => x !== c).flatMap(x => list(x).filter(m => m.kind === "call" && (!from || m.created_at > from)));
   const L = own.length ? [...base, ...own].sort((a, b) => a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0) : base, min = m => m.created_at && hm(m.created_at) + dayKey(m.created_at);
   for (const [i, m] of L.entries()) {
@@ -601,7 +601,7 @@ const Call = {
     this.ringing = { chat: c, id: p.call.id }; const m = member(p.call.by) || member(p.uid);
     if (N.sound && AN?.playSound && !document.hidden) AN.playSound("call");
     const go = () => { if (AN && document.hidden) return; if (N.sound && !AN?.playSound) tone(660, 0, .35, .2), tone(830, .4, .35, .2), tone(660, .8, .35, .2); if (N.vib) navigator.vibrate?.([500, 250, 500]); }; go(); this.ringT = setInterval(go, 2200); this.ringEnd = setTimeout(() => { this.dismissed.add(p.call.id); this.stopRing(); }, Math.max(3000, 60000 - (Date.now() - p.call.at)));
-    $(".phone")?.remove(); document.body.append(h("div", { className: "ov phone", role: "dialog", "aria-label": "걸려 온 통화" }, h("div", { className: "t" }, m?.name || ""), h("p", { className: "s" }, c === FAMILY ? "단톡방 음성통화" : "음성통화"), h("div", { className: "faces" }, h("div", { className: "face" }, avatar(null, m))),
+    $(".phone")?.remove(); document.body.append(h("div", { className: "ov phone", role: "dialog", "aria-label": "걸려 온 통화" }, h("div", { className: "t" }, m?.name || ""), h("p", { className: "s" }, c === FAMILY ? "헌이네톡방 음성통화" : "음성통화"), h("div", { className: "faces" }, h("div", { className: "face" }, avatar(null, m))),
       h("div", { className: "ctl" }, h("div", {}, h("button", { className: "cb r", "aria-label": "거절", onclick: () => this.decline() }, icon("phone")), "거절"), h("div", {}, h("button", { className: "cb g", "aria-label": "받기", onclick: () => this.join(c) }, icon("phone")), "받기"))));
   },
   stopRing() { if (!this.ringing) return; AN?.stopRing(); AN?.stopSound?.(); clearInterval(this.ringT); clearTimeout(this.ringEnd); this.ringing = null; navigator.vibrate?.(0); if (!this.cur) $(".phone")?.remove(); },
@@ -648,7 +648,7 @@ let bannerT;
 function banner(m) { // 앱을 보는 중에 다른 방에서 온 메시지
   if (document.hidden || $(".phone")) return; const a = member(m.author); $(".note")?.remove();
   document.body.append(h("button", { className: "note", role: "status", onclick: () => { $(".note")?.remove(); goChat(m.chat); } }, N.show === "none" ? h("img", { className: "av", src: "icon-192.png", alt: "" }) : avatar(null, a),
-    h("div", {}, h("b", {}, N.show === "none" ? "헌이네톡" : m.chat === FAMILY ? "단톡방" : a?.name || ""), h("span", {}, N.show === "none" ? "새 메시지" : (m.chat === FAMILY ? (a?.name || "") + ": " : "") + (N.show === "all" ? summary(m) : callsMe(m) ? "나를 불렀어요" : "새 메시지")))));
+    h("div", {}, h("b", {}, N.show === "none" ? "헌이네톡" : m.chat === FAMILY ? "헌이네톡방" : a?.name || ""), h("span", {}, N.show === "none" ? "새 메시지" : (m.chat === FAMILY ? (a?.name || "") + ": " : "") + (N.show === "all" ? summary(m) : callsMe(m) ? "나를 불렀어요" : "새 메시지")))));
   clearTimeout(bannerT); bannerT = setTimeout(() => $(".note")?.remove(), 4500);
 }
 function goChat(c) { if (S.chat || location.hash) location.replace("#" + c); else location.hash = c; }

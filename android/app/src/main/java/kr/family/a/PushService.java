@@ -33,7 +33,7 @@ public class PushService extends org.unifiedpush.android.connector.PushService {
         if (!nm.areNotificationsEnabled()) return;
         try {
             if (type.equals("unring")) { Ring.stop(this, chat); return; }
-            if (type.equals("call")) { if (!App.visible && System.currentTimeMillis() - sent < 50000) Ring.start(this, chat, d.get("title"), "family".equals(chat) ? "단톡방 통화 · 눌러서 받기" : d.get("body")); return; }
+            if (type.equals("call")) { if (!App.visible && System.currentTimeMillis() - sent < 50000) Ring.start(this, chat, d.get("title"), "family".equals(chat) ? "헌이네톡방 통화 · 눌러서 받기" : d.get("body")); return; }
             if (type.equals("update")) {
                 nm.notify("update", 1, new NotificationCompat.Builder(this, App.channel(this, false)).setSmallIcon(R.drawable.badge).setColor(App.prefs(this).getInt("color", 0xFFC43D75)).setContentTitle(d.get("title")).setContentText(d.get("body")).setStyle(new NotificationCompat.BigTextStyle().bigText(d.get("body"))).setContentIntent(open(this, "", 1)).setAutoCancel(true).build()); return;
             }
@@ -48,7 +48,7 @@ public class PushService extends org.unifiedpush.android.connector.PushService {
             NotificationCompat.MessagingStyle st = null;
             for (android.service.notification.StatusBarNotification n : getSystemService(NotificationManager.class).getActiveNotifications()) if ("msg".equals(n.getTag()) && n.getId() == id) st = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n.getNotification());
             if (st == null) st = new NotificationCompat.MessagingStyle(new Person.Builder().setName("나").build());
-            if (chat.equals("family") && !show.equals("none")) st.setConversationTitle("단톡방").setGroupConversation(true);
+            if (chat.equals("family") && !show.equals("none")) st.setConversationTitle("헌이네톡방").setGroupConversation(true);
             st.addMessage(text, sent, who);
             nm.notify("msg", id, new NotificationCompat.Builder(this, App.channel(this, false)).setSmallIcon(R.drawable.badge).setColor(App.prefs(this).getInt("color", 0xFFC43D75)).setStyle(st).setCategory(NotificationCompat.CATEGORY_MESSAGE).setPriority(NotificationCompat.PRIORITY_HIGH).setContentIntent(open(this, chat, id)).setAutoCancel(true).build());
         } catch (SecurityException e) { /* 알림 권한이 꺼짐 */ }

@@ -17,7 +17,7 @@ public class RingActivity extends Activity {
         String chat = getIntent().getStringExtra("chat"), title = String.valueOf(getIntent().getStringExtra("title")), name = title.replace("님의 음성통화", "");
         LinearLayout v = new LinearLayout(this); v.setOrientation(LinearLayout.VERTICAL); v.setGravity(Gravity.CENTER_HORIZONTAL); v.setPadding(dp(24), dp(96), dp(24), dp(72));
         Bitmap photo = photo(); v.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, photo == null ? new int[]{0xFFD4668F, 0xFF93345F, 0xFF35122A} : new int[]{0xD92A0D1F, 0x8C2A0D1F, 0x262A0D1F, 0x592A0D1F, 0xBF2A0D1F}));
-        v.addView(text(name, 32, true)); v.addView(text("family".equals(chat) ? "단톡방 음성통화" : "음성통화", 17, false));
+        v.addView(text(name, 32, true)); v.addView(text("family".equals(chat) ? "헌이네톡방 음성통화" : "음성통화", 17, false));
         TextView face = text(name.isEmpty() ? "" : name.substring(0, 1), 54, true); GradientDrawable g = new GradientDrawable(); g.setColor(0xFFC9678C); g.setCornerRadius(dp(50)); g.setStroke(dp(1), 0x66FFFFFF); face.setBackground(g);
         LinearLayout mid = new LinearLayout(this); mid.setGravity(photo == null ? Gravity.CENTER : Gravity.CENTER_HORIZONTAL | Gravity.TOP); if (photo != null) mid.setPadding(0, dp(18), 0, 0); mid.addView(face, new LinearLayout.LayoutParams(dp(132), dp(132))); v.addView(mid, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout row = new LinearLayout(this); row.addView(button("거절", 0xFFC8323C, 135, x -> { sendBroadcast(new Intent(this, ActionReceiver.class).putExtra("chat", chat)); finish(); }), new LinearLayout.LayoutParams(0, -2, 1));

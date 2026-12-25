@@ -1,6 +1,6 @@
 // 수정해서 올릴 때마다 이 버전과 version.json 을 같이 올리면, 가족 폰에 업데이트 버튼이 뜹니다.
 importScripts("crypt.js");
-const VERSION = "1.36";
+const VERSION = "1.37";
 const SHELL = "a-shell-" + VERSION;
 const FILES = ["./", "app.js", "crypt.js", "style.css", "font.woff2", "config.js", "supabase.js", "manifest.webmanifest", "icon-192.png"];
 // 아직 서버 주소가 없던 화면은 버튼을 누를 수 없으니 저절로 새 버전으로 바꾼다
@@ -41,7 +41,7 @@ self.addEventListener("push", e => e.waitUntil((async () => {
   if (d.c) try {
     if (await Crypt.load()) { const o = await Crypt.openJson(d.chat, d.c, [d.id, d.chat, d.author].join("|")), t = o.b || (o.k === "image" ? "사진" : o.k === "video" ? "동영상" : "새 메시지"); d.body = (d.chat === "family" ? d.name + ": " : "") + t.slice(0, 200); }
   } catch {}
-  await self.registration.showNotification(d.title || "에이", {
+  await self.registration.showNotification(d.title || "헌이네톡", {
     body: d.body || "", icon: "icon-192.png", badge: "badge.png", tag: d.type + (d.chat || ""), renotify: true,
     data: d, requireInteraction: d.type === "call", silent: !!d.silent, ...(d.silent ? {} : { vibrate: d.type === "call" ? [600, 300, 600, 300, 600, 300, 600] : [150] }), timestamp: Date.now(),
     actions: d.type === "call" ? [{ action: "answer", title: "받기" }, { action: "decline", title: "거절" }] : [],

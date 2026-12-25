@@ -140,7 +140,7 @@ export async function handle(req: Request) {
         const old = await get("version");
         if (old && !newer(v, old)) return out({ sent: 0 });
         await put("version", v);
-        return out({ sent: old ? await push(ids.filter((i: string) => i !== me.id), { type: "update", title: "에이 업데이트", body: `새 버전(${v})이 나왔어요. 앱 아래쪽 업데이트 버튼을 눌러 주세요.` }) : 0 });
+        return out({ sent: old ? await push(ids.filter((i: string) => i !== me.id), { type: "update", title: "헌이네톡 업데이트", body: `새 버전(${v})이 나왔어요. 앱 아래쪽 업데이트 버튼을 눌러 주세요.` }) : 0 });
       }
     }
     const setPw = async (uid: string) => {

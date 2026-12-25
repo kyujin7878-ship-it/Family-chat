@@ -25,10 +25,10 @@ public class PushService extends FirebaseMessagingService {
             if (type.equals("unring")) { Ring.stop(this, chat); return; }
             if (type.equals("call")) { if (!App.visible && System.currentTimeMillis() - r.getSentTime() < 50000) Ring.start(this, chat, d.get("title"), "family".equals(chat) ? "단톡방 통화 · 눌러서 받기" : d.get("body")); return; }
             if (type.equals("update")) {
-                nm.notify("update", 1, new NotificationCompat.Builder(this, App.channel(this, false)).setSmallIcon(R.drawable.badge).setColor(App.prefs(this).getInt("color", 0xFF1F7EBD)).setContentTitle(d.get("title")).setContentText(d.get("body")).setStyle(new NotificationCompat.BigTextStyle().bigText(d.get("body"))).setContentIntent(open(this, "", 1)).setAutoCancel(true).build()); return;
+                nm.notify("update", 1, new NotificationCompat.Builder(this, App.channel(this, false)).setSmallIcon(R.drawable.badge).setColor(App.prefs(this).getInt("color", 0xFFC43D75)).setContentTitle(d.get("title")).setContentText(d.get("body")).setStyle(new NotificationCompat.BigTextStyle().bigText(d.get("body"))).setContentIntent(open(this, "", 1)).setAutoCancel(true).build()); return;
             }
             if (App.visible) return;
-            String name = show.equals("none") ? "에이" : d.getOrDefault("name", "가족"), text = "새 메시지", key = App.prefs(this).getString("key", "");
+            String name = show.equals("none") ? "헌이네톡" : d.getOrDefault("name", "가족"), text = "새 메시지", key = App.prefs(this).getString("key", "");
             if (show.equals("all") && d.get("c") != null && !key.isEmpty()) try {
                 JSONObject o = new JSONObject(Crypt.open(key, chat, d.get("c"), d.get("id") + "|" + chat + "|" + d.get("author"))); String b = o.optString("b"), k = o.optString("k");
                 text = !b.isEmpty() ? b : k.equals("image") ? "사진" : k.equals("video") ? "동영상" : text;
@@ -40,7 +40,7 @@ public class PushService extends FirebaseMessagingService {
             if (st == null) st = new NotificationCompat.MessagingStyle(new Person.Builder().setName("나").build());
             if (chat.equals("family") && !show.equals("none")) st.setConversationTitle("단톡방").setGroupConversation(true);
             st.addMessage(text, r.getSentTime(), who);
-            nm.notify("msg", id, new NotificationCompat.Builder(this, App.channel(this, false)).setSmallIcon(R.drawable.badge).setColor(App.prefs(this).getInt("color", 0xFF1F7EBD)).setStyle(st).setCategory(NotificationCompat.CATEGORY_MESSAGE).setPriority(NotificationCompat.PRIORITY_HIGH).setContentIntent(open(this, chat, id)).setAutoCancel(true).build());
+            nm.notify("msg", id, new NotificationCompat.Builder(this, App.channel(this, false)).setSmallIcon(R.drawable.badge).setColor(App.prefs(this).getInt("color", 0xFFC43D75)).setStyle(st).setCategory(NotificationCompat.CATEGORY_MESSAGE).setPriority(NotificationCompat.PRIORITY_HIGH).setContentIntent(open(this, chat, id)).setAutoCancel(true).build());
         } catch (SecurityException e) { /* 알림 권한이 꺼짐 */ }
     }
 }

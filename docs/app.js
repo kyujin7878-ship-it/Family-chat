@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.36";
+const VERSION = "1.37";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -73,11 +73,11 @@ function installScreen() { // 안드로이드 브라우저에서 열면 앱부�
   const full = location.href.split("#")[0];
   const out = "kakaotalk://web/openExternal?url=" + encodeURIComponent(full), kakao = /KAKAOTALK/i.test(navigator.userAgent);
   $(".login")?.remove(); $("#app").style.display = "none";
-  document.body.append(h("div", { className: "login" }, h("form", { onsubmit: e => e.preventDefault() }, h("img", { src: "icon-192.png", alt: "" }), h("h1", {}, "에이"),
+  document.body.append(h("div", { className: "login" }, h("form", { onsubmit: e => e.preventDefault() }, h("img", { src: "icon-192.png", alt: "" }), h("h1", {}, "헌이네톡"),
     ...(kakao ? [h("p", { className: "step" }, "설치하려면 브라우저로 열어 주세요."), h("a", { className: "btn", href: out }, "브라우저로 열기")] : [
       h("p", { className: "step" }, "1. 앱을 받아 설치하세요."), h("a", { className: "btn", href: "A.apk", download: "A.apk" }, "앱 받기"),
       h("p", { className: "hint" }, "‘출처를 알 수 없는 앱’ 안내가 나오면 설정에서 허용을 켜고 돌아오세요."),
-      h("p", { className: "step" }, "2. 설치가 끝나면 홈 화면에서 에이를 여세요.")]))));
+      h("p", { className: "step" }, "2. 설치가 끝나면 홈 화면에서 헌이네톡을 여세요.")]))));
   if (kakao) setTimeout(() => { location.href = out; }, 400);
 }
 function loginScreen(err) { // 가입과 로그인을 한 화면에서. 처음이면 자동으로 가입된다
@@ -85,7 +85,7 @@ function loginScreen(err) { // 가입과 로그인을 한 화면에서. 처음�
   Crypt.useText(cfg.test.key);
   const saved = ls.get("a-login"), names = JSON.parse(ls.get("a-names") || "{}");
   const f = h("form", { onsubmit: submit },
-    h("img", { src: "icon-192.png", alt: "" }), h("h1", {}, "에이"),
+    h("img", { src: "icon-192.png", alt: "" }), h("h1", {}, "헌이네톡"),
     h("select", { className: "in", name: "who", required: true, "aria-label": "닉네임 선택" },
       h("option", { value: "", disabled: true, selected: saved == null }, "닉네임 선택"), ...cfg.family.map((n, i) => h("option", { value: String(i), selected: saved === String(i) }, names[loginId(i)] || n))),
     h("input", { className: "in", name: "pw", type: "password", placeholder: "비밀번호", required: true, autocomplete: "current-password" }),
@@ -237,7 +237,7 @@ function familyList(L) {
 }
 function renderList() {
   const L = $(".list"); if (!L || !S.me) return;
-  const t = chats().reduce((a, c) => a + unread(c), 0); document.title = t ? `(${t}) 에이` : "에이"; navigator.setAppBadge?.(t).catch(() => { });
+  const t = chats().reduce((a, c) => a + unread(c), 0); document.title = t ? `(${t}) 헌이네톡` : "헌이네톡"; navigator.setAppBadge?.(t).catch(() => { });
   $(".side h1").textContent = `우리가족 - ${S.members.length}명`; $(".tabs [data-t=family]").classList.add("on");
   // 채팅 버튼에는 단톡방, 가족 버튼에는 1:1 대화의 안 읽은 수
   const g = unread(FAMILY); for (const [k, n] of [["chats", g], ["family", t - g]]) { const e = $(`.tabs [data-t=${k}] em`); e.hidden = !n; e.textContent = n > 99 ? "99+" : n; }
@@ -385,7 +385,7 @@ function photo(m) {
 }
 function viewer(m) {
   const c = h("div", { className: "c" }), v = h("div", { className: "ov view" }, h("div", { className: "top" }, ib("back", "닫기", () => v.remove()), h("div", {}, member(m.author)?.name || "", h("br"), h("small", {}, dayName(m.created_at) + " " + hm(m.created_at))),
-    ib("save", "저장", async () => { try { const ext = { "image/jpeg": "jpg", "image/gif": "gif", "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" }[m.meta.type] || "bin"; const file = `에이_${new Date(m.created_at).toLocaleDateString("sv")}_${m.id.slice(0, 4)}.${ext}`, u = await mediaUrl(m);
+    ib("save", "저장", async () => { try { const ext = { "image/jpeg": "jpg", "image/gif": "gif", "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" }[m.meta.type] || "bin"; const file = `헌이네톡_${new Date(m.created_at).toLocaleDateString("sv")}_${m.id.slice(0, 4)}.${ext}`, u = await mediaUrl(m);
       if (AN) { const b = new Uint8Array(await (await fetch(u)).arrayBuffer()), id = AN.saveOpen(file, m.meta.type); for (let i = 0; i < b.length; i += 393216) { let s = ""; for (let j = i; j < Math.min(b.length, i + 393216); j += 32768) s += String.fromCharCode(...b.subarray(j, Math.min(b.length, i + 393216, j + 32768))); AN.saveWrite(id, btoa(s)); } if (!AN.saveClose(id)) throw 0; toast("갤러리에 저장했어요."); }
       else { const a = h("a", { href: u, download: file }); document.body.append(a); a.click(); a.remove(); } } catch { toast("저장하지 못했어요."); } })), c);
   document.body.append(v);
@@ -522,7 +522,7 @@ const Call = {
     if (this.busy) return; this.busy = true; this.stopRing(); audio();
     try {
       let mic; try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-      catch { return toast("마이크를 켤 수 없어요. 폰 설정에서 에이의 마이크를 허용해 주세요."); }
+      catch { return toast("마이크를 켤 수 없어요. 폰 설정에서 이 앱의 마이크를 허용해 주세요."); }
       try { this.ice = (await fn("ice")).ice; } catch { this.ice = [{ urls: "stun:stun.l.google.com:19302" }]; }
       this.cur = { chat: c, id: info.id, at: info.at, by: info.by, mic, mute: false, pcs: new Map(), since: 0, born: Date.now(), alone: 0, talk: new Set() };
       mic.getAudioTracks()[0].onended = () => this.cur?.mic === mic && toast("마이크가 끊겼어요.");
@@ -647,7 +647,7 @@ let bannerT;
 function banner(m) { // 앱을 보는 중에 다른 방에서 온 메시지
   if (document.hidden || $(".phone")) return; const a = member(m.author); $(".note")?.remove();
   document.body.append(h("button", { className: "note", role: "status", onclick: () => { $(".note")?.remove(); goChat(m.chat); } }, N.show === "none" ? h("img", { className: "av", src: "icon-192.png", alt: "" }) : avatar(null, a),
-    h("div", {}, h("b", {}, N.show === "none" ? "에이" : m.chat === FAMILY ? "단톡방" : a?.name || ""), h("span", {}, N.show === "none" ? "새 메시지" : (m.chat === FAMILY ? (a?.name || "") + ": " : "") + (N.show === "all" ? summary(m) : callsMe(m) ? "나를 불렀어요" : "새 메시지")))));
+    h("div", {}, h("b", {}, N.show === "none" ? "헌이네톡" : m.chat === FAMILY ? "단톡방" : a?.name || ""), h("span", {}, N.show === "none" ? "새 메시지" : (m.chat === FAMILY ? (a?.name || "") + ": " : "") + (N.show === "all" ? summary(m) : callsMe(m) ? "나를 불렀어요" : "새 메시지")))));
   clearTimeout(bannerT); bannerT = setTimeout(() => $(".note")?.remove(), 4500);
 }
 function goChat(c) { if (S.chat || location.hash) location.replace("#" + c); else location.hash = c; }
@@ -664,7 +664,7 @@ async function nativeSetup(askUser) {
 async function notifySetup(askUser) {
   if (AN) return nativeSetup(askUser);
   if (!canPush()) { if (askUser) toast(/iPhone|iPad/.test(navigator.userAgent) ? "아이폰은 공유 버튼에서 ‘홈 화면에 추가’한 뒤 켤 수 있어요." : "이 브라우저는 알림을 지원하지 않아요."); return; }
-  if (Notification.permission !== "granted") { if (!askUser) return; if (await Notification.requestPermission() !== "granted") return toast("폰 설정에서 에이 알림을 허용해 주세요."); }
+  if (Notification.permission !== "granted") { if (!askUser) return; if (await Notification.requestPermission() !== "granted") return toast("폰 설정에서 이 앱의 알림을 허용해 주세요."); }
   if (!askUser && ls.get("a-push") === "off") return;
   try {
     const reg = await navigator.serviceWorker.ready, key = b64((await fn("vapid")).key); let s = await reg.pushManager.getSubscription();
@@ -681,8 +681,8 @@ addEventListener("appinstalled", () => { installEv = null; tip(); });
 function tip() {
   const T = $(".tip"); if (!T) return; const show = (t, b, on) => { T.hidden = false; T.replaceChildren(h("span", {}, t), b && h("button", { className: "btn", onclick: on }, b)); };
   if (AN) { T.hidden = true; return; } // 알림은 더보기 → 알림에서 켠다
-  if (installEv && !installed()) return show("홈 화면에 에이를 추가하세요.", "앱 추가", async () => { const e = installEv; installEv = null; await e.prompt(); await e.userChoice; tip(); });
-  if (/iPhone|iPad/.test(navigator.userAgent) && !installed()) return show("아래 공유 버튼을 누르고 ‘홈 화면에 추가’를 골라 주세요. 그다음 홈 화면의 에이를 여세요.");
+  if (installEv && !installed()) return show("홈 화면에 헌이네톡을 추가하세요.", "앱 추가", async () => { const e = installEv; installEv = null; await e.prompt(); await e.userChoice; tip(); });
+  if (/iPhone|iPad/.test(navigator.userAgent) && !installed()) return show("아래 공유 버튼을 누르고 ‘홈 화면에 추가’를 골라 주세요. 그다음 홈 화면의 헌이네톡을 여세요.");
   T.hidden = true;
 }
 

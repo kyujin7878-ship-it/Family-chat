@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
         web.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><style>:root{color-scheme:light dark}body{font:17px sans-serif;text-align:center;padding-top:40vh;color:#7d95a5;background:light-dark(#f3faff,#13283a)}</style>" + t, "text/html", "utf-8", null);
         web.postDelayed(() -> { if (me == this) web.loadUrl(BuildConfig.HOME); }, 6000);
     }
-    private void bars() { boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; int c = dark ? 0xFF13283A : 0xFFF3FAFF; Window w = getWindow(); w.setStatusBarColor(c); w.setNavigationBarColor(c); w.getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); web.setBackgroundColor(c); }
+    private void bars() { boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; int c = dark ? 0xFF451D2E : 0xFFFFE3ED; Window w = getWindow(); w.setStatusBarColor(c); w.setNavigationBarColor(c); w.getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); web.setBackgroundColor(c); }
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); bars(); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); String h = hash(i); if (h.isEmpty()) return; if (h.startsWith("answer-")) Ring.stop(this, null); js("location.hash='" + h + "'"); }
     @Override protected void onResume() { super.onResume(); App.visible = true; web.onResume(); js("window.onNative&&onNative()"); NotificationManagerCompat.from(this).cancel("update", 1); }
@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void share(String u) { runOnUiThread(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, u), "가족 초대"))); }
         // 알림 설정: 소리, 진동, 팝업, 알림 내용. 앱이 꺼져 있을 때도 이대로 알린다
         @JavascriptInterface public void setNotice(String j) { try { org.json.JSONObject o = new org.json.JSONObject(j); App.prefs(MainActivity.this).edit().putBoolean("sound", o.optBoolean("sound", true)).putBoolean("vib", o.optBoolean("vib", true)).putBoolean("popup", o.optBoolean("popup", true)).putString("show", o.optString("show", "all")).putInt("color", color(o.optString("color"))).commit(); App.channel(MainActivity.this, false); App.channel(MainActivity.this, true); } catch (org.json.JSONException e) { /* 잘못된 값은 무시 */ } }
-        private int color(String s) { try { return Color.parseColor(s); } catch (RuntimeException e) { return 0xFF1F7EBD; } }
+        private int color(String s) { try { return Color.parseColor(s); } catch (RuntimeException e) { return 0xFFC43D75; } }
         @JavascriptInterface public String soundName(String kind) {
             String v = App.prefs(MainActivity.this).getString("snd_" + ("call".equals(kind) ? "call" : "msg"), ""); if (v.isEmpty()) return "휴대폰 기본"; if (v.equals("none")) return "소리 없음";
             try { Ringtone r = RingtoneManager.getRingtone(MainActivity.this, Uri.parse(v)); return r == null ? "휴대폰 기본" : r.getTitle(MainActivity.this); } catch (RuntimeException e) { return "직접 고른 소리"; }
@@ -118,9 +118,9 @@ public class MainActivity extends Activity {
         }); }
         @JavascriptInterface public void stopSound() { runOnUiThread(() -> { if (tune != null) tune.stop(); tune = null; }); }
         @JavascriptInterface public void openApk() { runOnUiThread(() -> outside(Uri.parse(BuildConfig.APK))); }
-        @JavascriptInterface public int saveOpen(String name, String type) { // 갤러리의 '에이' 앨범으로
+        @JavascriptInterface public int saveOpen(String name, String type) { // 갤러리의 '헌이네톡' 앨범으로
             if (type == null || !type.matches("(image|video)/[\\w.+-]+")) return -1; boolean v = type.startsWith("video"); ContentValues c = new ContentValues(); c.put(MediaStore.MediaColumns.DISPLAY_NAME, name.replaceAll("[/\\\\]", "_")); c.put(MediaStore.MediaColumns.MIME_TYPE, type);
-            if (Build.VERSION.SDK_INT >= 29) { c.put(MediaStore.MediaColumns.RELATIVE_PATH, (v ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/에이"); c.put(MediaStore.MediaColumns.IS_PENDING, 1); }
+            if (Build.VERSION.SDK_INT >= 29) { c.put(MediaStore.MediaColumns.RELATIVE_PATH, (v ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/헌이네톡"); c.put(MediaStore.MediaColumns.IS_PENDING, 1); }
             try { Uri u = getContentResolver().insert(v ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c); if (u == null) return -1; saves.put(++saveId, new Object[]{u, getContentResolver().openOutputStream(u)}); return saveId; } catch (Exception e) { return -1; }
         }
         @JavascriptInterface public void saveWrite(int id, String b) { Object[] s = saves.get(id); if (s != null) try { ((OutputStream) s[1]).write(Base64.decode(b, Base64.DEFAULT)); } catch (IOException e) { saves.remove(id); } }

@@ -9,10 +9,11 @@ android {
         versionCode 1          // 폰 기능 자체를 고칠 때만 올리고, version.json 의 apk 도 같이 올린다
         versionName "1"
         buildConfigField "String", "HOME", "\"https://kyujin7878-ship-it.github.io/Family-chat/\""
-        buildConfigField "String", "APK", "\"https://github.com/kyujin7878-ship-it/Family-chat/raw/main/A.apk\""
+        buildConfigField "String", "APK", "\"https://kyujin7878-ship-it.github.io/Family-chat/A.apk\""
     }
     buildFeatures { buildConfig true }
-    buildTypes { release { minifyEnabled false } // 서명은 저장소 밖에서 한다 }
+    // 서명은 저장소 밖에서 한다
+    buildTypes { release { minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies { implementation "com.google.firebase:firebase-messaging:24.1.0"; implementation "androidx.core:core:1.13.1" }

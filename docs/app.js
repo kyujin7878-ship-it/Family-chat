@@ -66,16 +66,21 @@ async function fn(action, body = {}) {
 const FIRST = "0000"; // 처음 비밀번호는 모두 같다. 실제 보호는 초대 링크에 든 열쇠가 한다
 let invite = null; const readInvite = t => { const m = String(t).match(/#?join-([A-Za-z0-9]+)(?:\.([\w-]{43}))?\s*$/); return m && { code: m[1], key: m[2] }; };
 const loginId = i => "family" + (+i + 1); // 화면에는 닉네임만 보인다
-const APK = "https://github.com/kyujin7878-ship-it/Family-chat/raw/main/A.apk";
-function installScreen() { // 안드로이드 브라우저에서 초대 링크를 열면 앱부터 받게 한다
-  const v = invite; $(".login")?.remove(); $("#app").style.display = "none";
+const ANDROID_WEB = !AN && /Android/.test(navigator.userAgent);
+function installScreen() { // 안드로이드 브라우저에서 열면 앱부터 받게 한다
+  const v = invite || readInvite(location.hash), here = location.href.split("#")[0], full = here + (v ? "#join-" + v.code + (v.key ? "." + v.key : "") : "");
+  const out = "kakaotalk://web/openExternal?url=" + encodeURIComponent(full), kakao = /KAKAOTALK/i.test(navigator.userAgent);
+  $(".login")?.remove(); $("#app").style.display = "none";
   document.body.append(h("div", { className: "login" }, h("form", { onsubmit: e => e.preventDefault() }, h("img", { src: "icon-192.png", alt: "" }), h("h1", {}, "에이"),
-    h("p", { className: "step" }, "1. 앱을 받아 설치하세요."), h("a", { className: "btn", href: APK }, "앱 받기"),
-    h("p", { className: "step" }, "2. 설치가 끝나면 이 화면으로 돌아와 누르세요."), h("a", { className: "btn", href: "amessenger://join/" + v.code + (v.key ? "." + v.key : "") }, "앱에서 시작하기"))));
+    ...(kakao ? [h("p", { className: "step" }, "설치하려면 브라우저로 열어 주세요."), h("a", { className: "btn", href: out }, "브라우저로 열기")] : [
+      h("p", { className: "step" }, "1. 앱을 받아 설치하세요."), h("a", { className: "btn", href: "A.apk", download: "A.apk" }, "앱 받기"),
+      h("p", { className: "hint" }, "‘출처를 알 수 없는 앱’ 안내가 나오면 설정에서 허용을 켜고 돌아오세요."),
+      v ? h("p", { className: "step" }, "2. 설치가 끝나면 여기로 돌아와 누르세요.") : h("p", { className: "step" }, "2. 설치가 끝나면 홈 화면에서 에이를 여세요."),
+      v && h("a", { className: "btn", href: "amessenger://join/" + v.code + (v.key ? "." + v.key : "") }, "앱에서 시작하기")]))));
+  if (kakao) location.href = out;
 }
 function loginScreen(err) { // 가입과 로그인을 한 화면에서. 처음이면 자동으로 가입된다
   const now = readInvite(location.hash); if (now) { invite = now; history.replaceState(null, "", "./"); }
-  if (invite && !AN && /Android/.test(navigator.userAgent)) return installScreen();
   if (invite?.key) Crypt.useText(invite.key);
   const saved = ls.get("a-login"), names = JSON.parse(ls.get("a-names") || "{}"), needLink = !invite && !Crypt.has();
   const f = h("form", { onsubmit: submit },
@@ -679,7 +684,8 @@ addEventListener("online", syncSoon);
 /* ---------- 시작 ---------- */
 if (AN && cfg.fb) AN.firebase(JSON.stringify(cfg.fb));
 setupSW();
-if (!cfg.url || !cfg.key) $("#app").replaceChildren(h("div", { className: "empty" }, "서버 주소를 아직 넣지 않았어요."));
+if (ANDROID_WEB) installScreen();
+else if (!cfg.url || !cfg.key) $("#app").replaceChildren(h("div", { className: "empty" }, "곧 시작할 수 있어요. 준비가 끝나면 자동으로 열려요."));
 else {
   sb = supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "a-auth" } });
   sb.auth.onAuthStateChange(e => { if (e === "SIGNED_OUT" && S.me) location.reload(); });

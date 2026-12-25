@@ -1,0 +1,21 @@
+plugins { id "com.android.application" }
+def f = new Properties(); file("firebase.properties").withInputStream { f.load(it) }
+android {
+    namespace "kr.family.a"
+    compileSdk 35
+    defaultConfig {
+        applicationId "kr.family.a"
+        minSdk 26
+        targetSdk 34
+        versionCode 1          // 폰 기능 자체를 고칠 때만 올리고, version.json 의 apk 도 같이 올린다
+        versionName "1"
+        buildConfigField "String", "HOME", "\"https://kyujin7878-ship-it.github.io/Family-chat/\""
+        buildConfigField "String", "APK", "\"https://github.com/kyujin7878-ship-it/Family-chat/releases/download/apk/A.apk\""
+        ["projectId", "appId", "apiKey", "senderId"].each { buildConfigField "String", "FB_" + it.toUpperCase(), "\"${f[it] ?: ''}\"" }
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs { release { storeFile file("a.jks"); storePassword System.getenv("KEY_PASSWORD"); keyAlias "a"; keyPassword System.getenv("KEY_PASSWORD") } }
+    buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation "com.google.firebase:firebase-messaging:24.1.0"; implementation "androidx.core:core:1.13.1" }

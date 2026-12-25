@@ -1,0 +1,105 @@
+package kr.family.a;
+
+import android.*;
+import android.annotation.SuppressLint;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.media.*;
+import android.net.Uri;
+import android.os.*;
+import android.provider.*;
+import android.util.Base64;
+import android.view.*;
+import android.webkit.*;
+import androidx.core.app.NotificationManagerCompat;
+import java.io.*;
+import java.util.*;
+
+public class MainActivity extends Activity {
+    private static MainActivity me; private WebView web; private ValueCallback<Uri[]> pick; private PermissionRequest mic; private boolean inCall;
+    private final Map<Integer, Object[]> saves = new HashMap<>(); private int saveId;
+
+    static void js(String s) { new Handler(Looper.getMainLooper()).post(() -> { if (me != null) me.web.evaluateJavascript(s, null); }); }
+
+    private static boolean ours(Uri u) { Uri h = Uri.parse(BuildConfig.HOME); return "https".equals(u.getScheme()) && h.getHost().equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith(h.getPath()); }
+    private void outside(Uri u) { String s = String.valueOf(u.getScheme()); if (s.equals("https") || s.equals("http") || s.equals("tel") || s.equals("mailto")) try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { /* 열 앱 없음 */ } }
+
+    private static String hash(Intent i) { // 알림에서 온 이동이나 초대 링크만 받는다
+        String h = i == null ? null : i.getStringExtra("hash"); Uri u = i == null ? null : i.getData();
+        if (h == null && u != null && "amessenger".equals(u.getScheme()) && u.getLastPathSegment() != null) h = "join-" + u.getLastPathSegment();
+        return h != null && h.matches("[A-Za-z0-9_.\\-]{1,160}") ? h : "";
+    }
+
+    @SuppressLint("SetJavaScriptEnabled") @Override protected void onCreate(Bundle b) {
+        super.onCreate(b); me = this; web = new WebView(this); setContentView(web); bars();
+        WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); s.setAllowFileAccess(false); s.setAllowContentAccess(true); s.setTextZoom(100);
+        web.addJavascriptInterface(new Bridge(), "AndroidA");
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) { if (ours(r.getUrl())) return false; if (r.isForMainFrame()) outside(r.getUrl()); return true; }
+            @Override public void onReceivedError(WebView w, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) w.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='font:17px sans-serif;text-align:center;padding-top:40vh;color:#85727a'>인터넷에 연결되면 다시 열려요.", "text/html", "utf-8", null); if (r.isForMainFrame()) w.postDelayed(() -> w.loadUrl(BuildConfig.HOME), 4000); }
+            @Override public boolean onRenderProcessGone(WebView w, RenderProcessGoneDetail d) { recreate(); return true; }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onPermissionRequest(PermissionRequest r) {
+                if (!ours(Uri.parse(BuildConfig.HOME)) || !Uri.parse(BuildConfig.HOME).getHost().equals(r.getOrigin().getHost()) || !Arrays.equals(r.getResources(), new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE})) { r.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) r.grant(r.getResources()); else { mic = r; requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 2); }
+            }
+            @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> c, FileChooserParams p) {
+                if (pick != null) pick.onReceiveValue(null); pick = c;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"}).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try { startActivityForResult(i, 3); } catch (ActivityNotFoundException e) { pick = null; return false; } return true;
+            }
+        });
+        String h = hash(getIntent()); web.loadUrl(BuildConfig.HOME + (h.isEmpty() ? "" : "#" + h)); if (h.startsWith("answer-")) Ring.stop(this, null);
+    }
+    private void bars() { boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; int c = dark ? 0xFF1A1417 : 0xFFFFFBFC; Window w = getWindow(); w.setStatusBarColor(c); w.setNavigationBarColor(c); w.getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); web.setBackgroundColor(c); }
+    @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); bars(); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); String h = hash(i); if (h.isEmpty()) return; if (h.startsWith("answer-")) Ring.stop(this, null); js("location.hash='" + h + "'"); }
+    @Override protected void onResume() { super.onResume(); App.visible = true; web.onResume(); js("window.onNative&&onNative()"); NotificationManagerCompat.from(this).cancel("update", 1); }
+    @Override protected void onPause() { App.visible = false; super.onPause(); }
+    @Override protected void onDestroy() { if (me == this) me = null; endCall(); web.destroy(); super.onDestroy(); }
+    @Override public void onBackPressed() { web.evaluateJavascript("(()=>{const x=document.querySelector('.sheetbg,.view');if(x){x.remove();return 1}return location.hash.length>1?2:0})()", v -> { if ("0".equals(v)) moveTaskToBack(true); else if ("2".equals(v)) { if (web.canGoBack()) web.goBack(); else js("location.hash=''"); } }); }
+
+    @Override protected void onActivityResult(int q, int r, Intent d) {
+        if (q != 3 || pick == null) return; Uri[] o = null;
+        if (r == RESULT_OK && d != null) { if (d.getClipData() != null) { o = new Uri[d.getClipData().getItemCount()]; for (int i = 0; i < o.length; i++) o[i] = d.getClipData().getItemAt(i).getUri(); } else if (d.getData() != null) o = new Uri[]{d.getData()}; }
+        pick.onReceiveValue(o); pick = null;
+    }
+    @Override public void onRequestPermissionsResult(int q, String[] p, int[] g) {
+        boolean ok = g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED;
+        if (q == 2 && mic != null) { if (ok) mic.grant(mic.getResources()); else mic.deny(); mic = null; }
+        if (q == 1) { if (!ok && Build.VERSION.SDK_INT >= 33 && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())); js("window.onNative&&onNative()"); }
+    }
+    private void route(boolean loud) { // 기본은 귀에 대는 수화기, 블루투스나 이어폰이 있으면 그쪽
+        AudioManager a = getSystemService(AudioManager.class); a.setMode(AudioManager.MODE_IN_COMMUNICATION);
+        if (Build.VERSION.SDK_INT >= 31) { AudioDeviceInfo best = null; int rank = 0; for (AudioDeviceInfo x : a.getAvailableCommunicationDevices()) { int t = x.getType(), n = t == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER ? (loud ? 9 : 1) : t == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE ? 2 : t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || t == AudioDeviceInfo.TYPE_BLE_HEADSET ? 5 : 4; if (n > rank) { rank = n; best = x; } } if (best != null) a.setCommunicationDevice(best); }
+        else a.setSpeakerphoneOn(loud);
+    }
+    private void endCall() { if (!inCall) return; inCall = false; stopService(new Intent(this, CallService.class)); AudioManager a = getSystemService(AudioManager.class); if (Build.VERSION.SDK_INT >= 31) a.clearCommunicationDevice(); else a.setSpeakerphoneOn(false); a.setMode(AudioManager.MODE_NORMAL); setVolumeControlStream(AudioManager.USE_DEFAULT_STREAM_TYPE); }
+
+    /** 웹 화면에서 부르는 폰 기능. 우리 주소의 화면만 이 창에 열린다 */
+    class Bridge {
+        @JavascriptInterface public int version() { return BuildConfig.VERSION_CODE; }
+        @JavascriptInterface public String token() { return App.prefs(MainActivity.this).getString("fcm", ""); }
+        @JavascriptInterface public void setKey(String k) { App.prefs(MainActivity.this).edit().putString("key", k).apply(); }
+        @JavascriptInterface public boolean notifyOn() { return NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled(); }
+        @JavascriptInterface public void askNotify() { runOnUiThread(() -> { if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1); else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())); }); }
+        @JavascriptInterface public boolean needFullScreen() { return Build.VERSION.SDK_INT >= 34 && !getSystemService(NotificationManager.class).canUseFullScreenIntent(); }
+        @JavascriptInterface public void askFullScreen() { if (Build.VERSION.SDK_INT >= 34) runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getPackageName())))); }
+        @JavascriptInterface public void callStart(String t) { runOnUiThread(() -> { inCall = true; setVolumeControlStream(AudioManager.STREAM_VOICE_CALL); try { startForegroundService(new Intent(MainActivity.this, CallService.class).putExtra("title", t)); } catch (RuntimeException e) { /* 화면이 꺼진 직후 */ } route(false); }); }
+        @JavascriptInterface public void callEnd() { runOnUiThread(MainActivity.this::endCall); }
+        @JavascriptInterface public void speaker(boolean on) { runOnUiThread(() -> route(on)); }
+        @JavascriptInterface public void stopRing() { runOnUiThread(() -> Ring.stop(MainActivity.this, null)); }
+        @JavascriptInterface public void share(String u) { runOnUiThread(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, u), "가족 초대"))); }
+        @JavascriptInterface public void openApk() { runOnUiThread(() -> outside(Uri.parse(BuildConfig.APK))); }
+        @JavascriptInterface public int saveOpen(String name, String type) { // 갤러리의 '에이' 앨범으로
+            if (type == null || !type.matches("(image|video)/[\\w.+-]+")) return -1; boolean v = type.startsWith("video"); ContentValues c = new ContentValues(); c.put(MediaStore.MediaColumns.DISPLAY_NAME, name.replaceAll("[/\\\\]", "_")); c.put(MediaStore.MediaColumns.MIME_TYPE, type);
+            if (Build.VERSION.SDK_INT >= 29) { c.put(MediaStore.MediaColumns.RELATIVE_PATH, (v ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/에이"); c.put(MediaStore.MediaColumns.IS_PENDING, 1); }
+            try { Uri u = getContentResolver().insert(v ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c); if (u == null) return -1; saves.put(++saveId, new Object[]{u, getContentResolver().openOutputStream(u)}); return saveId; } catch (Exception e) { return -1; }
+        }
+        @JavascriptInterface public void saveWrite(int id, String b) { Object[] s = saves.get(id); if (s != null) try { ((OutputStream) s[1]).write(Base64.decode(b, Base64.DEFAULT)); } catch (IOException e) { saves.remove(id); } }
+        @JavascriptInterface public boolean saveClose(int id) { Object[] s = saves.remove(id); if (s == null) return false; try { ((OutputStream) s[1]).close(); if (Build.VERSION.SDK_INT >= 29) { ContentValues c = new ContentValues(); c.put(MediaStore.MediaColumns.IS_PENDING, 0); getContentResolver().update((Uri) s[0], c, null, null); } return true; } catch (IOException e) { return false; } }
+    }
+}

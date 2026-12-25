@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.24";
+const VERSION = "1.25";
 const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -24,6 +24,7 @@ const ICONS = {
   mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3", down: "M6 9l6 6 6-6", save: "M12 4v11M7 11l5 5 5-5M5 20h14",
   play: "M8 5l12 7-12 7z", loud: "M4 9v6h4l5 4V5L8 9ZM16.500 8.500a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12", plus: "M12 5v14M5 12h14", user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0", chat: "M12 4c-5 0-9 3.200-9 7.300 0 2.600 1.600 4.800 4 6.100L6.200 21l4-2.500c.6.1 1.200.1 1.800.1 5 0 9-3.200 9-7.300S17 4 12 4Z", more: "M5 12h.01M12 12h.01M19 12h.01",
   cog: "M10.1 5.1L10.3 2.3L13.7 2.3L13.9 5.1L15.5 5.7L17.7 4.0L20.0 6.3L18.3 8.5L18.9 10.1L21.7 10.3L21.7 13.7L18.9 13.9L18.3 15.5L20.0 17.7L17.7 20.0L15.5 18.3L13.9 18.9L13.7 21.7L10.3 21.7L10.1 18.9L8.5 18.3L6.3 20.0L4.0 17.7L5.7 15.5L5.1 13.9L2.3 13.7L2.3 10.3L5.1 10.1L5.7 8.5L4.0 6.3L6.3 4.0L8.5 5.7ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
+  pen: "M4 20l1-4.500L16.500 4a2 2 0 0 1 3 0l.500.500a2 2 0 0 1 0 3L8.500 19 4 20ZM14.500 6l3.500 3.500",
   image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01",
   home: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6", one: "M5 12l4 4 10-10",
 };
@@ -40,7 +41,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- 상태 ---------- */
 const AN = window.AndroidA || null; // APK 안에서 열렸을 때만 있는 폰 기능 연결
-const S = { me: null, members: [], msgs: new Map(), more: new Map(), reads: new Map(), chat: null, reply: null, chans: new Map(), pres: new Map(), typing: new Map(), drafts: new Map(), vapid: null, upd: false };
+const S = { me: null, members: [], msgs: new Map(), more: new Map(), reads: new Map(), chat: null, reply: null, edit: null, chans: new Map(), pres: new Map(), typing: new Map(), drafts: new Map(), vapid: null, upd: false };
 const SID = uuid();
 let sb;
 const member = id => S.members.find(m => m.id === id);
@@ -136,7 +137,7 @@ function retryLater() { $("#app").replaceChildren(h("div", { className: "empty" 
 /* ---------- 불러오기와 실시간 ---------- */
 const aad = m => [m.id, m.chat, m.author].join("|");
 async function dec(rows) { // 받은 암호문을 폰에서 푼다
-  return Promise.all(rows.map(async r => { if (r.kind === "call") return r; try { const o = await Crypt.openJson(r.chat, r.body, aad(r)); return { ...r, kind: ["image", "video"].includes(o.k) ? o.k : "text", body: String(o.b || ""), meta: o.m || {} }; } catch { return { ...r, kind: "text", body: "풀 수 없는 메시지예요.", path: null, meta: {} }; } }));
+  return Promise.all(rows.map(async r => { if (r.kind === "call") return r; try { const o = await Crypt.openJson(r.chat, r.body, aad(r)); return { ...r, kind: ["image", "video"].includes(o.k) ? o.k : "text", body: String(o.b || ""), meta: o.m || {}, edited: !!o.e }; } catch { return { ...r, kind: "text", body: "풀 수 없는 메시지예요.", path: null, meta: {} }; } }));
 }
 function merge(chat, rows) {
   const map = new Map(list(chat).map(m => [m.id, m]));
@@ -172,13 +173,14 @@ function listen() {
       if (m.author !== S.me.id && m.kind !== "call" && !(S.chat === m.chat && !document.hidden)) alertIn(m);
       renderList(); if (m.chat === S.chat) { renderMsgs(); markRead(); }
     })
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, async p => { const [m] = await dec([p.new]); if (list(m.chat).some(x => x.id === m.id)) { merge(m.chat, [m]); renderList(); if (m.chat === S.chat) renderMsgs(); } })
     .on("postgres_changes", { event: "DELETE", schema: "public", table: "messages" }, p => drop(p.old.id))
     .on("postgres_changes", { event: "*", schema: "public", table: "reads" }, p => { const r = p.new; if (!r?.chat) return; S.reads.set(r.chat + r.member, r.at); renderList(); if (r.chat === S.chat) renderMsgs(); })
     .on("postgres_changes", { event: "*", schema: "public", table: "members" }, async () => { await sync(); openChans(); })
     .subscribe(s => { if (s === "SUBSCRIBED") { if (!first) syncSoon(); first = false; } });
   openChans();
 }
-function drop(id) { for (const [c, l] of S.msgs) if (l.some(m => m.id === id)) { S.msgs.set(c, l.filter(m => m.id !== id)); renderList(); if (c === S.chat) renderMsgs(); } }
+function drop(id) { for (const [c, l] of S.msgs) if (l.some(m => m.id === id)) { const x = l.find(m => m.id === id); if (x.path) caches.open("a-media").then(k => k.delete("https://media.local/" + x.path)).catch(() => { }); if (S.reply?.id === id) { S.reply = null; replyBar(); } if (S.edit?.id === id) endEdit(); S.msgs.set(c, l.filter(m => m.id !== id)); renderList(); if (c === S.chat) renderMsgs(); } }
 function openChans() {
   for (const c of chats()) {
     if (S.chans.has(c)) continue;
@@ -252,8 +254,8 @@ function route() {
   if (k === "settings") return settings(); if (k === "notice") return noticePage(); if (k === "notice-show") return showPage(); if (k === "view") return viewPage(); if (k === "media") return mediaPage();
   const c = chats().includes(k) ? k : null;
   if (c === S.chat && (c || $(".pick"))) return;
-  if (S.chat && $("#msg")) S.drafts.set(S.chat, $("#msg").value);
-  S.chat = c; S.reply = null; stick = true; nodes = new Map();
+  if (S.chat && $("#msg") && !S.edit) S.drafts.set(S.chat, $("#msg").value);
+  S.chat = c; S.reply = S.edit = null; stick = true; nodes = new Map();
   $(".main").classList.toggle("open", !!c); renderRoom(); renderList(); markRead();
 }
 window.addEventListener("hashchange", route);
@@ -311,7 +313,7 @@ function renderMsgs() {
     if (dayKey(m.created_at) !== day) { day = dayKey(m.created_at); out.push(h("div", { className: "day" }, dayName(m.created_at))); prev = null; }
     const first = !prev || prev.author !== m.author || min(prev) !== min(m), nx = L[i + 1], last = !nx || nx.author !== m.author || min(nx) !== min(m);
     const r = m.reply_to && list(c).find(x => x.id === m.reply_to);
-    const sig = [m.state, m.created_at, first, last, left(m), member(m.author)?.name, r ? 1 : 0].join();
+    const sig = [m.state, m.created_at, first, last, left(m), member(m.author)?.name, m.edited ? m.body : "", r ? 1 : 0, r?.edited ? r.body : ""].join();
     let n = nodes.get(m.id); if (!n || n.sig !== sig) n = { sig, el: bubble(m, first, r, last) };
     keep.set(m.id, n); out.push(n.el); prev = m;
   }
@@ -323,7 +325,7 @@ function renderMsgs() {
 }
 function bubble(m, first, r, last) {
   const mine = m.author === S.me.id, a = member(m.author), pic = m.kind === "image" || m.kind === "video", n = left(m);
-  const side = h("span", { className: "mt" }, n > 0 && h("em", { title: `${n}명이 아직 안 읽음` }, String(n)), m.state === "fail" ? h("span", { className: "fail" }, "보내지 못함 · 다시") : m.state === "sending" ? "…" : last && h("time", {}, hm(m.created_at)));
+  const side = h("span", { className: "mt" }, n > 0 && h("em", { title: `${n}명이 아직 안 읽음` }, String(n)), m.state === "fail" ? h("span", { className: "fail" }, "보내지 못함 · 다시") : m.state === "sending" ? "…" : m.edited && h("small", {}, "수정됨"), !m.state && last && h("time", {}, hm(m.created_at)));
   const el = h("div", { className: "m" + (mine ? " me" : "") + (first ? " first" : "") + (pic ? " pic" : "") + (m.kind === "call" ? " call" + (m.meta.dur ? "" : " miss") : "") }); el.dataset.id = m.id;
   const quote = m.reply_to && h("button", { className: "q", onclick: () => jump(m.reply_to) }, h("b", {}, (r ? member(r.author)?.name || "나간 가족" : "이전 메시지") + "에게 답장"), h("span", {}, r ? summary(r) : ""));
   const body = m.kind === "call" ? h("div", { className: "bub" }, icon("phone"), h("div", {}, m.meta.dur ? "음성통화 " + mmss(m.meta.dur) : "받지 않은 통화"))
@@ -386,21 +388,29 @@ const item = (i, t, on, red) => h("button", { className: "it" + (red ? " red" : 
 function msgMenu(m) {
   if (m.kind === "call" || m.state === "sending") return;
   if (m.state === "fail") return sheet(item("send", "다시 보내기", () => resend(m)), item("trash", "지우기", () => drop(m.id), true));
-  sheet(item("reply", "답장", () => { S.reply = m; replyBar(); $("#msg").focus(); }),
+  sheet(item("reply", "답장", () => { if (S.edit) endEdit(); S.reply = m; replyBar(); $("#msg").focus(); }),
     m.chat === FAMILY && m.author !== S.me.id && member(m.author) && item("user", "멘션", () => mention(member(m.author).name)),
     m.body && item("copy", "복사", () => navigator.clipboard.writeText(m.body).then(() => toast("복사했어요."))),
-    m.author === S.me.id && item("trash", "모두에게서 삭제", () => ask("메시지를 삭제할까요?", "가족 모두의 대화에서 사라지고 되돌릴 수 없어요.", "삭제", async () => {
+    m.author === S.me.id && m.body && item("pen", "수정", () => startEdit(m)),
+    m.author === S.me.id && item("trash", "삭제", () => ask("모두에게서 삭제할까요?", "가족 모두의 대화에서 사라지고 되돌릴 수 없어요.", "삭제", async () => {
       const { error } = await sb.from("messages").delete().eq("id", m.id); if (error) return toast("삭제하지 못했어요."); drop(m.id); if (m.path) sb.storage.from("media").remove([m.path]);
     }), true));
 }
 function ask(t, p, ok, go) { sheet(h("h2", {}, t), h("p", {}, p), h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn red", onclick: () => { $(".sheetbg").remove(); go(); } }, ok))); }
-function replyBar() { const b = $(".rep"), m = S.reply; if (!b) return; b.hidden = !m; b.replaceChildren(...(m ? [h("div", { className: "q" }, h("b", {}, member(m.author)?.name || ""), h("span", {}, summary(m))), ib("close", "답장 취소", () => { S.reply = null; replyBar(); })] : [])); }
+function startEdit(m) { S.reply = null; S.edit = m; replyBar(); const b = $("#msg"); b.value = m.body; grow(); b.focus(); b.selectionStart = b.selectionEnd = b.value.length; }
+function endEdit() { S.edit = null; replyBar(); const b = $("#msg"); if (b) { b.value = ""; grow(); } }
+async function saveEdit(m, t) {
+  if (t === m.body) return endEdit(); if (t.length > 4000) return toast("메시지가 너무 길어요."); endEdit();
+  try { const { data, error } = await sb.from("messages").update({ body: await Crypt.sealJson(m.chat, { k: m.kind, b: t, m: m.meta, e: 1 }, aad(m)) }).eq("id", m.id).select().single(); if (error) throw error; merge(m.chat, await dec([data])); renderMsgs(); renderList(); }
+  catch { toast("수정하지 못했어요. 다시 해 주세요."); if (S.chat === m.chat && !$("#msg").value) { startEdit(m); $("#msg").value = t; grow(); } }
+}
+function replyBar() { const b = $(".rep"), m = S.reply; if (!b) return; if (S.edit) { b.hidden = false; return b.replaceChildren(h("div", { className: "q" }, h("b", {}, "메시지 수정"), h("span", {}, S.edit.body)), ib("close", "수정 취소", endEdit)); } b.hidden = !m; b.replaceChildren(...(m ? [h("div", { className: "q" }, h("b", {}, member(m.author)?.name || ""), h("span", {}, summary(m))), ib("close", "답장 취소", () => { S.reply = null; replyBar(); })] : [])); }
 
 /* ---------- 보내기 ---------- */
 function draft(kind, chat, extra) { const last = list(chat).at(-1)?.created_at, now = new Date().toISOString(); return { id: uuid(), chat, author: S.me.id, kind, body: "", path: null, meta: {}, reply_to: null, created_at: last && last > now ? new Date(Date.parse(last) + 1).toISOString() : now, state: "sending", ...extra }; }
 function put(m) { S.msgs.set(m.chat, [...list(m.chat), m]); stick = true; renderMsgs(); renderList(); }
 function sendText() {
-  const b = $("#msg"), t = b.value.trim(); if (!t) return;
+  const b = $("#msg"), t = b.value.trim(); if (!t) return; if (S.edit) return saveEdit(S.edit, t);
   for (let i = 0; i < t.length; i += 4000) { const m = draft("text", S.chat, { body: t.slice(i, i + 4000), reply_to: i ? null : S.reply?.id || null }); put(m); push(m); }
   b.value = ""; S.reply = null; replyBar(); grow(); menList(); b.focus();
 }

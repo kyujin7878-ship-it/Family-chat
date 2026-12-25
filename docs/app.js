@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.27";
+const VERSION = "1.28";
 const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -508,7 +508,7 @@ const Call = {
   // 이 방에서 통화 중인 사람들
   peers(c, id) { return (S.pres.get(c) || []).filter(p => p.call && p.sid !== SID && (!id || p.call.id === id)); },
   active(c) { return this.cur?.chat === c || this.peers(c).length > 0; },
-  async start(c) { if (this.cur) return this.show(true); if (this.peers(c).length) return this.join(c); await this.enter(c, { id: uuid(), at: Date.now(), by: S.me.id }); if (this.cur) fn("ring", { chat: c }).catch(() => { }); },
+  async start(c) { if (c !== FAMILY && (!other(c) || c === S.me.id + "_" + S.me.id)) return; /* 나에게 거는 전화는 아무 반응 없이 */ if (this.cur) return this.show(true); if (this.peers(c).length) return this.join(c); await this.enter(c, { id: uuid(), at: Date.now(), by: S.me.id }); if (this.cur) fn("ring", { chat: c }).catch(() => { }); },
   async join(c) { const p = this.peers(c)[0]; if (!p) return toast("이미 끝난 통화예요."); if (this.cur) await this.leave(); await this.enter(c, p.call); },
   async enter(c, info) {
     if (this.busy) return; this.busy = true; this.stopRing(); audio();

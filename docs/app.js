@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.21";
+const VERSION = "1.22";
 const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -666,13 +666,12 @@ function noticePage() {
   const P = h("div", { className: "body" }), on = allowed() && ls.get("a-push") === "on", wait = AN && !cfg.fb;
   const row = (t, s, v, go) => { const i = h("input", { type: "checkbox", className: "sw", role: "switch", checked: v, onchange: () => go(i.checked) }); return h("label", { className: "opt" }, h("div", { className: "t" }, t, s && h("small", {}, s)), i); };
   const sw = (k, t, s) => row(t, s, N[k], v => { setN(k, v); if (k === "sound") route(); if (k === "vib" && v) navigator.vibrate?.(120); });
-  const pick = (k, t) => line(t, AN?.soundName ? AN.soundName(k) : AN ? "휴대폰 기본" : "기본 알림음", () => !AN ? toast("휴대폰 앱에서 고를 수 있어요.") : AN.pickSound ? AN.pickSound(k) : sheet(h("h2", {}, t + " 바꾸기"), h("p", {}, `휴대폰 설정 → 애플리케이션 → 에이 → 알림 → 알림 카테고리 → ‘${k === "call" ? "걸려 온 전화" : "새 메시지"}’ → 소리에서 고를 수 있어요.`)), !N.sound);
+  const pick = (k, t) => line(t, AN?.soundName ? AN.soundName(k) : AN ? "휴대폰 기본" : "기본 알림음", () => !AN ? toast("휴대폰 앱에서 고를 수 있어요.") : AN.pickSound ? AN.pickSound(k) : sheet(h("h2", {}, t + " 바꾸기"), h("p", {}, "앱을 새로 설치하면 여기에서 휴대폰 소리를 바로 고를 수 있어요."), h("div", { className: "acts" }, h("button", { className: "btn", onclick: () => AN.openApk() }, "새 앱 받기"))), !N.sound);
   page("알림", P);
   P.append(row("푸시 알림", wait ? "아직 준비 중이라 지금은 앱을 켜 둘 때만 알려 줘요" : "앱을 닫아 두어도 알려 줘요", on, async v => { if (v) await notifySetup(true); else { await pushOff(); ls.set("a-push", "off"); } route(); }),
     sw("sound", "소리"), pick("msg", "알림음"), sw("vib", "진동"), line("알림 표시", POP[N.popup] + " · " + SHOW[N.show], () => { location.hash = "notice-show"; }),
     h("h2", {}, "전화"), pick("call", "전화 벨소리"),
-    h("h2", {}, "알림 받을 것"), sw("dm", "1:1 대화"), sw("group", "단톡방"), sw("call", "음성통화"),
-    h("h2", {}, "대화방별"), ...chats().map(c => { const b = h("button", { className: "opt", onclick: () => muteMenu(c) }, avatar(c, c === FAMILY ? null : other(c)), h("div", { className: "t" }, title(c), h("small", {}, muted(c) ? (N.mute[c] - Date.now() > 1e10 ? "계속 꺼짐" : dayName(N.mute[c]) + " " + hm(N.mute[c]) + "까지 꺼짐") : "켜짐"))); return b; }));
+    h("h2", {}, "알림 받을 것"), sw("dm", "1:1 대화"), sw("group", "단톡방"), sw("call", "음성통화"));
 }
 function showPage() { // 알림 표시: 팝업과 내용
   const P = h("div", { className: "body lined" }), choose = (t, k, o) => sheet(h("h2", {}, t), ...o.map(([v, s]) => h("button", { className: "it", role: "radio", ariaChecked: String(N[k] === v), onclick: () => { $(".sheetbg").remove(); setN(k, v); route(); } }, h("i", { className: "rd" + (N[k] === v ? " on" : "") }), s)));

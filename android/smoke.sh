@@ -8,5 +8,6 @@ adb shell cmd uimode night yes; sleep 9; shot dark; adb shell cmd uimode night n
 adb shell am start -n $P/.RingActivity --es chat family --es title "엄마님의\ 음성통화"; sleep 4; shot ring
 adb shell am start -a android.intent.action.VIEW -d "amessenger://join/ABCDEF1234"; sleep 8; shot join
 adb shell dumpsys notification | grep -E "NotificationChannel\{.*mId='(msg|call|live)[^']*'" | cut -c1-110 | sort -u | head
+adb shell am start -W -a android.intent.action.RINGTONE_PICKER >/dev/null; sleep 4; shot picker; adb shell input keyevent BACK
 echo "PID $(adb shell pidof $P)"; adb logcat -d | grep -E "FATAL|AndroidRuntime|chromium.*(Error|error)" | head -30
 ! adb logcat -d | grep -q "FATAL EXCEPTION" && [ -n "$(adb shell pidof $P)" ]

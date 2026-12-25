@@ -24,7 +24,7 @@ M=$(adb shell dumpsys notification --noredact | grep -c "NotificationRecord.*pkg
 node send.js call; sleep 10; shot call; C=$(adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -c "tag=call"); echo "CALL NOTI: $C"
 node send.js unring; sleep 8; U=$(adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -c "tag=call"); echo "AFTER UNRING: $U"
 # 전화 화면 뒤의 사진. 진짜 가족 사진 대신 시험용 그림을 쓴다
-convert -size 756x1344 gradient:skyblue-orange -fill white -draw "circle 378,800 378,640" t.jpg; adb push t.jpg /data/local/tmp/ring.jpg >/dev/null; U=$(adb shell stat -c %U:%G /data/data/$P/files 2>/dev/null || adb shell stat -c %U:%G /data/data/$P); adb shell "mkdir -p /data/data/$P/files; cp /data/local/tmp/ring.jpg /data/data/$P/files/ring.jpg; chown -R $U /data/data/$P/files; restorecon -R /data/data/$P/files"
+convert -size 756x1344 gradient:skyblue-orange -fill white -draw "circle 378,800 378,640" t.jpg; adb push t.jpg /data/local/tmp/ring.jpg >/dev/null; OWN=$(adb shell stat -c %U:%G /data/data/$P/files 2>/dev/null || adb shell stat -c %U:%G /data/data/$P); adb shell "mkdir -p /data/data/$P/files; cp /data/local/tmp/ring.jpg /data/data/$P/files/ring.jpg; chown -R $OWN /data/data/$P/files; restorecon -R /data/data/$P/files"
 adb shell am start -n $P/.RingActivity --es chat family --es title "엄마님의\ 음성통화"; sleep 4; shot ringphoto
 adb shell cat /data/data/$P/shared_prefs/a.xml | grep -o 'lastpush" value="[0-9]*'
 adb logcat -d | grep -E "FATAL|AndroidRuntime| A  *:|UnifiedPush|EmbeddedDistrib" | tail -20

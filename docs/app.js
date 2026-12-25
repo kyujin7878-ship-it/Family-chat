@@ -1,6 +1,6 @@
 "use strict";
-const VERSION = "1.10";
-const COLORS = ["#b8687f", "#7f8f6a", "#8a75a8", "#c08a5e", "#5f8a9a", "#a86a94"];
+const VERSION = "1.11";
+const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
 const cfg = window.A_CONFIG || {};
@@ -23,6 +23,7 @@ const ICONS = {
   close: "M6 6l12 12M18 6L6 18", bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4", mute: "M6 16V11a6 6 0 0 1 9-5.200M18 11v5l2 2H8M10 21h4M4 4l16 16", reply: "M9 7l-5 5 5 5M4 12h10a6 6 0 0 1 6 6v1", copy: "M9 9h11v11H9zM5 15H4V4h11v1", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3", down: "M6 9l6 6 6-6", save: "M12 4v11M7 11l5 5 5-5M5 20h14",
   play: "M8 5l12 7-12 7z", loud: "M4 9v6h4l5 4V5L8 9ZM16.500 8.500a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12", plus: "M12 5v14M5 12h14", user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0", chat: "M12 4c-5 0-9 3.200-9 7.300 0 2.600 1.600 4.800 4 6.100L6.200 21l4-2.500c.6.1 1.200.1 1.800.1 5 0 9-3.200 9-7.300S17 4 12 4Z", more: "M5 12h.01M12 12h.01M19 12h.01",
+  image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01",
   home: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6", one: "M5 12l4 4 10-10",
 };
 function icon(n) { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); const p = document.createElementNS(s.namespaceURI, "path"); p.setAttribute("d", ICONS[n]); s.append(p); return s; }
@@ -118,7 +119,7 @@ async function enter() {
   if (!S.me) { await sb.auth.signOut({ scope: "local" }); return loginScreen("가족 명단에 없는 아이디예요."); }
   $(".login")?.remove(); $("#app").style.display = "";
   AN?.setKey(Crypt.text());
-  shell(); await sync(); listen(); route(); notifySetup(false); announce();
+  shell(); await sync(); listen(); route(); notifySetup(false); announce(); Bg.load();
 }
 function retryLater() { $("#app").replaceChildren(h("div", { className: "empty" }, "연결 중이에요…")); setTimeout(enter, 3000); }
 
@@ -635,6 +636,7 @@ async function settings() {
     opt("비밀번호 바꾸기", null, () => edit("새 비밀번호 (4자 이상)", "", "password", async v => { const p = await newPw(S.me.login, v); await fn("setpw", { pw: p }); const { error } = await sb.auth.signInWithPassword({ email: S.me.login + "@a-messenger.invalid", password: p }); if (error) throw new Error("바꿨지만 다시 로그인이 필요해요."); toast("비밀번호를 바꿨어요."); })),
     opt("알림과 소리", on ? "켜짐" : "꺼짐", () => { location.hash = "notice"; }),
     h("h2", {}, "가족"), ...S.members.map(m => { const o = opt(m.name, m.owner ? "관리자" : null, S.me.owner && m.id !== S.me.id ? () => manage(m) : null); o.prepend(avatar(null, m)); return o; }));
+  if (S.me.owner) P.append(opt("배경 사진", "가족 모두의 화면이 함께 바뀌어요.", () => sheet(h("h2", {}, "배경 사진"), item("image", "사진 고르기", () => { const f = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { f.remove(); if (f.files[0]) Bg.set(f.files[0]); } }); document.body.append(f); f.click(); }), document.body.classList.contains("photo") && item("trash", "배경 없애기", () => Bg.clear(), true))));
   P.append(h("h2", {}, "앱"), h("label", { className: "opt" }, h("div", { className: "t" }, "눈 오는 효과"), h("input", { type: "checkbox", className: "sw", role: "switch", checked: Snow.on(), onchange: e => Snow.set(e.target.checked) })), store, opt("버전", VERSION, async () => { await checkUpdate(); if (!S.upd) toast("최신 버전이에요."); }), h("button", { className: "opt", style: { color: "var(--red)" }, onclick: () => ask("로그아웃할까요?", "이 폰에서는 새 메시지 알림이 오지 않아요.", "로그아웃", logout) }, "로그아웃"));
   const { data } = await sb.rpc("storage_used"); store.replaceChildren(h("div", { className: "t" }, "저장공간", h("small", {}, data == null ? "확인하지 못했어요." : `1GB 중 ${(data / 1048576).toFixed(0)}MB 사용`), h("div", { className: "meter" }, h("i", { style: { width: Math.min(100, (data || 0) / 10737418.24) + "%" } }))));
 }
@@ -654,6 +656,30 @@ async function newPw(login, v) { if (v.length < 4) throw new Error("비밀번호
 function manage(m) { sheet(h("h2", {}, m.name), item("gear", "비밀번호를 0000으로 되돌리기", async () => { try { await fn("resetpw", { uid: m.id, pw: await Crypt.password(m.login, FIRST) }); toast(m.name + "님의 비밀번호가 0000이 됐어요."); } catch (e) { toast(e.message); } }), item("trash", "내보내기", () => ask(m.name + "님을 내보낼까요?", "더는 로그인할 수 없어요. 보낸 메시지는 남아요.", "내보내기", async () => { try { await fn("remove", { uid: m.id }); await sync(); route(); } catch (e) { toast(e.message); } }), true)); }
 async function logout() { await Call.leave(); await pushOff().catch(() => { }); await sb.auth.signOut({ scope: "local" }); try { await caches.delete("a-media"); } catch { } history.replaceState(null, "", "./"); location.reload(); }
 
+/* ---------- 가족 배경 사진 ---------- */
+const Bg = { // 암호화해서 비공개 저장소에 둔다. 공개된 앱 파일에는 넣지 않는다
+  box: () => sb.storage.from("media"),
+  async names() { const { data, error } = await this.box().list(FAMILY, { search: "bg-", limit: 100 }); if (error) throw error; return data.map(f => f.name).filter(n => /^bg-\d+$/.test(n)).sort().reverse(); },
+  show(url) { if (this.url) URL.revokeObjectURL(this.url); this.url = url; document.body.classList.toggle("photo", !!url); url ? document.body.style.setProperty("--photo", `url("${url}")`) : document.body.style.removeProperty("--photo"); },
+  async open(n) {
+    if (n === this.cur) return; const key = "https://media.local/family/" + n; let c, enc; try { c = await caches.open("a-media"); enc = await (await c.match(key))?.blob(); } catch { }
+    if (!enc) { const { data, error } = await this.box().download(FAMILY + "/" + n); if (error) throw error; enc = data; try { await c?.put(key, new Response(enc)); } catch { } }
+    this.show(URL.createObjectURL(await Crypt.openFile(FAMILY, enc, "bg|" + n, "image/jpeg"))); this.cur = n; ls.set("a-bg", n);
+  },
+  async load() {
+    if (!this.cur && ls.get("a-bg")) await this.open(ls.get("a-bg")).catch(() => { });
+    try { const [n] = await this.names(); if (n) await this.open(n); else { this.cur = null; ls.set("a-bg", null); this.show(null); } } catch { } // 인터넷이 없으면 있던 배경을 그대로 쓴다
+  },
+  async set(file) {
+    try {
+      toast("배경을 바꾸고 있어요."); const u = URL.createObjectURL(file), img = h("img", { src: u }); await img.decode(); const b = await shrink(img, img.naturalWidth, img.naturalHeight, 1920, .86); URL.revokeObjectURL(u);
+      const old = await this.names(), n = "bg-" + Date.now(), { error } = await this.box().upload(FAMILY + "/" + n, await Crypt.sealFile(FAMILY, b, "bg|" + n), { contentType: "application/octet-stream" }); if (error) throw error;
+      await this.open(n); if (old.length) await this.box().remove(old.map(x => FAMILY + "/" + x)); toast("배경을 바꿨어요.");
+    } catch { toast("배경을 바꾸지 못했어요. 다시 시도해 주세요."); }
+  },
+  async clear() { try { const old = await this.names(); if (old.length) { const { error } = await this.box().remove(old.map(x => FAMILY + "/" + x)); if (error) throw error; } await this.load(); toast("배경을 없앴어요."); } catch { toast("배경을 없애지 못했어요."); } },
+};
+
 /* ---------- 눈 오는 효과 ---------- */
 const Snow = {
   on() { return ls.get("a-snow") !== "off"; },
@@ -666,7 +692,7 @@ const Snow = {
     const step = t => {
       this.raf = requestAnimationFrame(step); if (document.hidden || t - last < 33) return; const dt = Math.min(.1, (t - last) / 1000); last = t; g.clearRect(0, 0, W, H);
       const dark = matchMedia("(prefers-color-scheme:dark)").matches || !!$(".phone,.view");
-      for (const f of F) { f.y += f.v * dt; f.a += dt; if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; } const x = f.x + Math.sin(f.a) * f.w; g.fillStyle = dark ? "#fff" : "#e6b3c4"; g.globalAlpha = f.o * .3; g.beginPath(); g.arc(x, f.y, f.r * 1.9, 0, 6.3); g.fill(); g.globalAlpha = f.o; g.beginPath(); g.arc(x, f.y, f.r, 0, 6.3); g.fill(); }
+      for (const f of F) { f.y += f.v * dt; f.a += dt; if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; } const x = f.x + Math.sin(f.a) * f.w; g.fillStyle = dark ? "#fff" : "#9fd0ee"; g.globalAlpha = f.o * .3; g.beginPath(); g.arc(x, f.y, f.r * 1.9, 0, 6.3); g.fill(); g.globalAlpha = f.o; g.beginPath(); g.arc(x, f.y, f.r, 0, 6.3); g.fill(); }
     }; this.raf = requestAnimationFrame(step);
   },
 };
@@ -690,7 +716,7 @@ async function setupSW() {
   navigator.serviceWorker.addEventListener("message", e => { const d = e.data; if (!d || !S.me) return;
     if (d.decline) return Call.decline(); if (d.open) goChat(d.open); if (d.answer) { if (Call.ringing?.chat === d.open || Call.active(d.open)) Call.join(d.open); else Call.auto = { c: d.open, t: Date.now() }; } }); setInterval(checkUpdate, cfg.url ? 5 * 60000 : 20000);
 }
-document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (S.me) { syncSoon(); markRead(); } checkUpdate(); if (Call.cur) navigator.wakeLock?.request("screen").then(w => Call.wl = w).catch(() => { }); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (S.me) { syncSoon(); markRead(); Bg.load(); } checkUpdate(); if (Call.cur) navigator.wakeLock?.request("screen").then(w => Call.wl = w).catch(() => { }); });
 addEventListener("online", syncSoon);
 
 /* ---------- 시작 ---------- */

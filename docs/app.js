@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.4";
+const VERSION = "1.5";
 const COLORS = ["#b8687f", "#7f8f6a", "#8a75a8", "#c08a5e", "#5f8a9a", "#a86a94"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -217,15 +217,17 @@ function profile(m) {
 }
 function familyList(L) {
   const row = m => { const a = avatar(null, m); if (m.id !== S.me.id && online(m.id)) a.classList.add("on"); return h("button", { className: "row fam", onclick: () => profile(m) }, a, h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : online(m.id) ? "접속 중" : ""))); };
-  const rest = S.members.filter(m => m.id !== S.me.id);
-  L.replaceChildren(row(S.me), h("div", { className: "sec" }, "가족 " + rest.length), ...rest.map(row), h("div", { className: "sec" }, "단체"), h("button", { className: "row fam", onclick: () => open1(FAMILY) }, avatar(FAMILY), h("div", { className: "mid" }, h("b", {}, "우리 가족"), h("p", {}, S.members.length + "명"))));
+  // 늘 아빠·엄마·오빠·동생 순서로. 아직 안 들어온 가족도 자리를 보여 준다
+  const all = cfg.family.map((name, i) => S.members.find(m => m.login === loginId(i)) || { id: "", name, login: loginId(i) });
+  const wait = m => h("div", { className: "row fam wait" }, avatar(null, m), h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, "아직 안 들어왔어요")));
+  L.replaceChildren(...all.map(m => m.id ? row(m) : wait(m)), h("div", { className: "sec" }, "단체"), h("button", { className: "row fam", onclick: () => open1(FAMILY) }, avatar(FAMILY), h("div", { className: "mid" }, h("b", {}, "우리 가족"), h("p", {}, S.members.length + "명"))));
 }
 function renderList() {
   const L = $(".list"); if (!L || !S.me) return;
   const t = chats().reduce((a, c) => a + unread(c), 0); document.title = t ? `(${t}) 에이` : "에이"; navigator.setAppBadge?.(t).catch(() => { });
   $(".side h1").textContent = tab === "family" ? "가족" : "채팅"; document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.getAttribute("data-t") === tab)); const em = $(".tabs em"); em.hidden = !t; em.textContent = t > 99 ? "99+" : t;
   if (tab === "family") return familyList(L);
-  const rows = chats().map(c => ({ c, m: list(c).at(-1) })).sort((a, b) => (b.m?.created_at || "").localeCompare(a.m?.created_at || "") || (a.c === FAMILY ? -1 : 1));
+  const rows = chats().map(c => ({ c, m: list(c).at(-1) })).sort((a, b) => (b.m?.created_at || "").localeCompare(a.m?.created_at || "") || 0); // 대화가 없으면 가족방, 아빠, 엄마, 오빠, 동생 순서 그대로
   L.replaceChildren(...rows.map(({ c, m }) => {
     const n = unread(c), o = c === FAMILY ? null : other(c), av = avatar(c, o); if (o && online(o.id)) av.classList.add("on");
     const live = Call.active(c), ty = typingText(c);

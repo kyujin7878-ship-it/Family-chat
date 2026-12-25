@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.39";
+const VERSION = "1.40";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);

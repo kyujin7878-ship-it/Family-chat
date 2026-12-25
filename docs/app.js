@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.22";
+const VERSION = "1.23";
 const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -23,6 +23,7 @@ const ICONS = {
   close: "M6 6l12 12M18 6L6 18", bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4", mute: "M6 16V11a6 6 0 0 1 9-5.200M18 11v5l2 2H8M10 21h4M4 4l16 16", reply: "M9 7l-5 5 5 5M4 12h10a6 6 0 0 1 6 6v1", copy: "M9 9h11v11H9zM5 15H4V4h11v1", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3", down: "M6 9l6 6 6-6", save: "M12 4v11M7 11l5 5 5-5M5 20h14",
   play: "M8 5l12 7-12 7z", loud: "M4 9v6h4l5 4V5L8 9ZM16.500 8.500a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12", plus: "M12 5v14M5 12h14", user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0", chat: "M12 4c-5 0-9 3.200-9 7.300 0 2.600 1.600 4.800 4 6.100L6.200 21l4-2.500c.6.1 1.200.1 1.800.1 5 0 9-3.200 9-7.300S17 4 12 4Z", more: "M5 12h.01M12 12h.01M19 12h.01",
+  cog: "M10.1 5.1L10.3 2.3L13.7 2.3L13.9 5.1L15.5 5.7L17.7 4.0L20.0 6.3L18.3 8.5L18.9 10.1L21.7 10.3L21.7 13.7L18.9 13.9L18.3 15.5L20.0 17.7L17.7 20.0L15.5 18.3L13.9 18.9L13.7 21.7L10.3 21.7L10.1 18.9L8.5 18.3L6.3 20.0L4.0 17.7L5.7 15.5L5.1 13.9L2.3 13.7L2.3 10.3L5.1 10.1L5.7 8.5L4.0 6.3L6.3 4.0L8.5 5.7ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
   image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01",
   home: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6", one: "M5 12l4 4 10-10",
 };
@@ -203,7 +204,7 @@ function shell() {
   $("#app").replaceChildren(
     h("button", { className: "callbar", hidden: true, onclick: () => Call.show(true) }),
     h("div", { className: "main" },
-      h("section", { className: "side" }, h("header", {}, h("h1", {}, "채팅")), h("div", { className: "tip", hidden: true }), h("div", { className: "list" }),
+      h("section", { className: "side" }, h("header", {}, h("h1", {}, "우리가족"), ib("cog", "설정", () => { location.hash = "settings"; })), h("div", { className: "tip", hidden: true }), h("div", { className: "list" }),
         h("nav", { className: "tabs" }, ...[["family", "user", "가족"], ["chats", "chat", "채팅"], ["more", "more", "더보기"]].map(([k, i, t]) => h("button", { "data-t": k, onclick: () => { if (k === "more") location.hash = "settings"; else if (k === "chats") open1(FAMILY); else if (S.chat) location.hash = ""; } }, icon(i), h("span", {}, t), k !== "more" && h("em", { hidden: true }))))),
       h("section", { className: "room" })));
   showUpdate(); tip();
@@ -666,7 +667,7 @@ function noticePage() {
   const P = h("div", { className: "body" }), on = allowed() && ls.get("a-push") === "on", wait = AN && !cfg.fb;
   const row = (t, s, v, go) => { const i = h("input", { type: "checkbox", className: "sw", role: "switch", checked: v, onchange: () => go(i.checked) }); return h("label", { className: "opt" }, h("div", { className: "t" }, t, s && h("small", {}, s)), i); };
   const sw = (k, t, s) => row(t, s, N[k], v => { setN(k, v); if (k === "sound") route(); if (k === "vib" && v) navigator.vibrate?.(120); });
-  const pick = (k, t) => line(t, AN?.soundName ? AN.soundName(k) : AN ? "휴대폰 기본" : "기본 알림음", () => !AN ? toast("휴대폰 앱에서 고를 수 있어요.") : AN.pickSound ? AN.pickSound(k) : sheet(h("h2", {}, t + " 바꾸기"), h("p", {}, "앱을 새로 설치하면 여기에서 휴대폰 소리를 바로 고를 수 있어요."), h("div", { className: "acts" }, h("button", { className: "btn", onclick: () => AN.openApk() }, "새 앱 받기"))), !N.sound);
+  const pick = (k, t) => line(t, AN?.soundName ? AN.soundName(k) : AN ? "휴대폰 기본" : "기본 알림음", () => !AN ? toast("휴대폰 앱에서 고를 수 있어요.") : AN.pickSound ? AN.pickSound(k) : sheet(h("h2", {}, t + " 바꾸기"), h("p", {}, "새 앱에서는 여기에서 휴대폰 소리를 바로 고를 수 있어요. 새 앱을 받은 뒤 지금 앱을 지우고 설치해 주세요."), h("div", { className: "acts" }, h("button", { className: "btn", onclick: () => AN.openApk() }, "새 앱 받기"))), !N.sound);
   page("알림", P);
   P.append(row("푸시 알림", wait ? "아직 준비 중이라 지금은 앱을 켜 둘 때만 알려 줘요" : "앱을 닫아 두어도 알려 줘요", on, async v => { if (v) await notifySetup(true); else { await pushOff(); ls.set("a-push", "off"); } route(); }),
     sw("sound", "소리"), pick("msg", "알림음"), sw("vib", "진동"), line("알림 표시", POP[N.popup] + " · " + SHOW[N.show], () => { location.hash = "notice-show"; }),

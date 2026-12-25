@@ -18,7 +18,7 @@ final class Ring {
         int f = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE; PendingIntent fp = PendingIntent.getActivity(c, 78, full, f);
         PendingIntent no = PendingIntent.getBroadcast(c, 79, new Intent(c, ActionReceiver.class).putExtra("chat", ch).setData(Uri.parse("no:" + ch)), f);
         String name = title == null ? "가족" : title.replace("님의 음성통화", "");
-        Notification n = new NotificationCompat.Builder(c, silent ? App.CALLQUIET : App.CALL).setSmallIcon(R.drawable.badge).setColor(0xFFB5476F).setContentTitle(title).setContentText(body)
+        Notification n = new NotificationCompat.Builder(c, silent ? App.CALLQUIET : App.CALL).setSmallIcon(R.drawable.badge).setColor(0xFF1F7EBD).setContentTitle(title).setContentText(body)
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(new Person.Builder().setName(name).setImportant(true).build(), no, answer(c, ch)))
             .setCategory(NotificationCompat.CATEGORY_CALL).setPriority(NotificationCompat.PRIORITY_MAX).setOngoing(true).setTimeoutAfter(45000).setContentIntent(fp).setFullScreenIntent(fp, true).build();
         if (!silent) n.flags |= Notification.FLAG_INSISTENT; // 받을 때까지 계속 울림

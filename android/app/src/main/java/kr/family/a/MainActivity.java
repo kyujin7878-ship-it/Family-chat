@@ -18,7 +18,7 @@ import java.io.*;
 import java.util.*;
 
 public class MainActivity extends Activity {
-    private static MainActivity me; private WebView web; private ValueCallback<Uri[]> pick; private PermissionRequest mic; private boolean inCall;
+    private static MainActivity me; private WebView web; private ValueCallback<Uri[]> pick; private PermissionRequest mic; private boolean inCall; private Ringtone tune;
     private final Map<Integer, Object[]> saves = new HashMap<>(); private int saveId;
 
     static void js(String s) { new Handler(Looper.getMainLooper()).post(() -> { if (me != null) me.web.evaluateJavascript(s, null); }); }
@@ -56,15 +56,15 @@ public class MainActivity extends Activity {
         String h = hash(getIntent()); web.loadUrl(BuildConfig.HOME + (h.isEmpty() ? "" : "#" + h)); if (h.startsWith("answer-")) Ring.stop(this, null);
     }
     private void waiting(String t) { // 화면을 못 불러오면 안내를 보이고 스스로 다시 시도
-        web.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><style>:root{color-scheme:light dark}body{font:17px sans-serif;text-align:center;padding-top:40vh;color:#a08590;background:light-dark(#fffbfc,#1a1417)}</style>" + t, "text/html", "utf-8", null);
+        web.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><style>:root{color-scheme:light dark}body{font:17px sans-serif;text-align:center;padding-top:40vh;color:#7d95a5;background:light-dark(#f3faff,#13283a)}</style>" + t, "text/html", "utf-8", null);
         web.postDelayed(() -> { if (me == this) web.loadUrl(BuildConfig.HOME); }, 6000);
     }
-    private void bars() { boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; int c = dark ? 0xFF1A1417 : 0xFFFFFBFC; Window w = getWindow(); w.setStatusBarColor(c); w.setNavigationBarColor(c); w.getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); web.setBackgroundColor(c); }
+    private void bars() { boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; int c = dark ? 0xFF13283A : 0xFFF3FAFF; Window w = getWindow(); w.setStatusBarColor(c); w.setNavigationBarColor(c); w.getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); web.setBackgroundColor(c); }
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); bars(); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); String h = hash(i); if (h.isEmpty()) return; if (h.startsWith("answer-")) Ring.stop(this, null); js("location.hash='" + h + "'"); }
     @Override protected void onResume() { super.onResume(); App.visible = true; web.onResume(); js("window.onNative&&onNative()"); NotificationManagerCompat.from(this).cancel("update", 1); }
     @Override protected void onPause() { App.visible = false; super.onPause(); }
-    @Override protected void onDestroy() { if (me == this) me = null; endCall(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (me == this) me = null; if (tune != null) tune.stop(); endCall(); web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { web.evaluateJavascript("(()=>{const x=document.querySelector('.sheetbg,.view');if(x){x.remove();return 1}return location.hash.length>1?2:0})()", v -> { if ("0".equals(v)) moveTaskToBack(true); else if ("2".equals(v)) { if (web.canGoBack()) web.goBack(); else js("location.hash=''"); } }); }
 
     @Override protected void onActivityResult(int q, int r, Intent d) {
@@ -99,6 +99,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void speaker(boolean on) { runOnUiThread(() -> route(on)); }
         @JavascriptInterface public void stopRing() { runOnUiThread(() -> Ring.stop(MainActivity.this, null)); }
         @JavascriptInterface public void share(String u) { runOnUiThread(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, u), "가족 초대"))); }
+        // 소리: 처음에는 폰의 기본 알림음과 벨소리. 바꾸는 것은 폰의 소리 선택 화면에서 한다
+        private String channel(String kind) { return "call".equals(kind) ? App.CALL : App.MSG; }
+        private Uri sound(String kind) { NotificationChannel c = getSystemService(NotificationManager.class).getNotificationChannel(channel(kind)); return c == null || c.getImportance() < NotificationManager.IMPORTANCE_DEFAULT ? null : c.getSound(); }
+        @JavascriptInterface public String soundName(String kind) {
+            Uri u = sound(kind); if (u == null) return "소리 없음"; if (u.equals(Settings.System.DEFAULT_NOTIFICATION_URI) || u.equals(Settings.System.DEFAULT_RINGTONE_URI)) return "휴대폰 기본";
+            try { Ringtone r = RingtoneManager.getRingtone(MainActivity.this, u); return r == null ? "휴대폰 기본" : r.getTitle(MainActivity.this); } catch (RuntimeException e) { return "직접 고른 소리"; }
+        }
+        @JavascriptInterface public void soundSettings(String kind) { runOnUiThread(() -> { try { startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID, channel(kind))); } catch (ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())); } }); }
+        @JavascriptInterface public void playSound(String kind) { runOnUiThread(() -> {
+            if (tune != null) tune.stop(); tune = null; Uri u = sound(kind); if (u == null) return; boolean call = "call".equals(kind);
+            try { tune = RingtoneManager.getRingtone(MainActivity.this, u); if (tune == null) return; tune.setAudioAttributes(new AudioAttributes.Builder().setUsage(call ? AudioAttributes.USAGE_NOTIFICATION_RINGTONE : AudioAttributes.USAGE_NOTIFICATION).build()); if (Build.VERSION.SDK_INT >= 28) tune.setLooping(call); tune.play(); } catch (RuntimeException e) { tune = null; /* 지워진 소리 파일 */ }
+        }); }
+        @JavascriptInterface public void stopSound() { runOnUiThread(() -> { if (tune != null) tune.stop(); tune = null; }); }
         @JavascriptInterface public void openApk() { runOnUiThread(() -> outside(Uri.parse(BuildConfig.APK))); }
         @JavascriptInterface public int saveOpen(String name, String type) { // 갤러리의 '에이' 앨범으로
             if (type == null || !type.matches("(image|video)/[\\w.+-]+")) return -1; boolean v = type.startsWith("video"); ContentValues c = new ContentValues(); c.put(MediaStore.MediaColumns.DISPLAY_NAME, name.replaceAll("[/\\\\]", "_")); c.put(MediaStore.MediaColumns.MIME_TYPE, type);

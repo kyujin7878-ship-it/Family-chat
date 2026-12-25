@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.12";
+const VERSION = "1.13";
 const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -455,7 +455,7 @@ async function squeeze(m, file) { // 긴 동영상을 재생하면서 720p 로 �
 let AC; const audio = () => { try { AC ||= new AudioContext(); if (AC.state === "suspended") AC.resume(); } catch { } return AC; };
 addEventListener("pointerdown", audio, { passive: true });
 function tone(f, at, len, vol = .14) { const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + at; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(a.destination); o.start(t); o.stop(t + len); }
-const ding = () => { tone(880, 0, .16); tone(1180, .11, .25); };
+const ding = () => { if (AN?.playSound) return AN.playSound("msg"); tone(880, 0, .16); tone(1180, .11, .25); };
 
 /* ---------- 음성통화 (최대 4명, 서로 직접 연결) ---------- */
 const Call = {
@@ -545,11 +545,12 @@ const Call = {
   declined(c, p) { if (p.uid === S.me.id) { this.dismissed.add(p.call); if (this.ringing?.id === p.call) this.stopRing(); } else if (this.cur?.id === p.call && c !== FAMILY && !this.cur.since) this.leave("지금 받을 수 없대요."); },
   ring(c, p) {
     this.ringing = { chat: c, id: p.call.id }; const m = member(p.call.by) || member(p.uid);
-    const go = () => { if (AN && document.hidden) return; tone(660, 0, .35, .2); tone(830, .4, .35, .2); tone(660, .8, .35, .2); navigator.vibrate?.([500, 250, 500]); }; go(); this.ringT = setInterval(go, 2200); this.ringEnd = setTimeout(() => { this.dismissed.add(p.call.id); this.stopRing(); }, Math.max(3000, 60000 - (Date.now() - p.call.at)));
+    if (AN?.playSound && !document.hidden) AN.playSound("call");
+    const go = () => { if (AN && document.hidden) return; if (!AN?.playSound) tone(660, 0, .35, .2), tone(830, .4, .35, .2), tone(660, .8, .35, .2); navigator.vibrate?.([500, 250, 500]); }; go(); this.ringT = setInterval(go, 2200); this.ringEnd = setTimeout(() => { this.dismissed.add(p.call.id); this.stopRing(); }, Math.max(3000, 60000 - (Date.now() - p.call.at)));
     $(".phone")?.remove(); document.body.append(h("div", { className: "ov phone", role: "dialog", "aria-label": "걸려 온 통화" }, h("div", { className: "t" }, m?.name || ""), h("p", { className: "s" }, c === FAMILY ? "우리 가족 음성통화" : "음성통화"), h("div", { className: "faces" }, h("div", { className: "face" }, avatar(null, m))),
       h("div", { className: "ctl" }, h("div", {}, h("button", { className: "cb r", "aria-label": "거절", onclick: () => this.decline() }, icon("phone")), "거절"), h("div", {}, h("button", { className: "cb g", "aria-label": "받기", onclick: () => this.join(c) }, icon("phone")), "받기"))));
   },
-  stopRing() { if (!this.ringing) return; AN?.stopRing(); clearInterval(this.ringT); clearTimeout(this.ringEnd); this.ringing = null; navigator.vibrate?.(0); if (!this.cur) $(".phone")?.remove(); },
+  stopRing() { if (!this.ringing) return; AN?.stopRing(); AN?.stopSound?.(); clearInterval(this.ringT); clearTimeout(this.ringEnd); this.ringing = null; navigator.vibrate?.(0); if (!this.cur) $(".phone")?.remove(); },
   show(on) { this.open = on; $(".phone")?.remove(); if (on) document.body.append(h("div", { className: "ov phone", role: "dialog", "aria-label": "통화" })); this.sig = ""; this.draw(); },
   draw() {
     const k = this.cur; if (!k) return; const ppl = this.peers(k.chat, k.id), time = k.since ? mmss((Date.now() - k.since) / 1000) : ppl.length ? "연결 중…" : "거는 중…";
@@ -644,11 +645,13 @@ async function settings() {
 function noticePage() {
   const P = h("div", { className: "body" }), on = allowed() && ls.get("a-push") === "on";
   const row = (t, s, v, go) => { const i = h("input", { type: "checkbox", className: "sw", role: "switch", checked: v, onchange: () => go(i.checked) }); return h("label", { className: "opt" }, h("div", { className: "t" }, t, s && h("small", {}, s)), i); };
+  const pick = (k, t) => h("button", { className: "opt", onclick: () => AN.soundSettings ? AN.soundSettings(k) : sheet(h("h2", {}, t + " 바꾸기"), h("p", {}, `휴대폰 설정 → 애플리케이션 → 에이 → 알림 → 알림 카테고리 → ‘${k === "call" ? "걸려 온 전화" : "새 메시지"}’ → 소리에서 고를 수 있어요.`)) }, h("div", { className: "t" }, t, h("small", {}, AN.soundName ? AN.soundName(k) : "처음에는 휴대폰 기본 소리예요")));
   const sw = (k, t, s) => row(t, s, N[k], v => setN(k, v));
   document.body.append(h("div", { className: "ov set" }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }), h("h1", {}, "알림과 소리")), P));
   P.append(row("이 폰의 알림", "앱을 닫아 두어도 알려 줘요", on, async v => { if (v) await notifySetup(true); else { await pushOff(); ls.set("a-push", "off"); } route(); }),
     h("h2", {}, "알림 받을 것"), sw("dm", "1:1 대화"), sw("group", "우리 가족 대화방"), sw("call", "음성통화"),
     h("h2", {}, "알림창"), sw("preview", "내용 미리보기", "끄면 ‘새 메시지’라고만 나와요"), sw("sound", "소리와 진동"),
+    ...(AN ? [pick("msg", "메시지 알림음"), pick("call", "전화 벨소리")] : []),
     h("h2", {}, "앱을 보는 중"), sw("inSound", "소리"), sw("inVib", "진동"), sw("inBanner", "위쪽 배너"),
     h("h2", {}, "대화방별"), ...chats().map(c => { const b = h("button", { className: "opt", onclick: () => muteMenu(c) }, avatar(c, c === FAMILY ? null : other(c)), h("div", { className: "t" }, title(c), h("small", {}, muted(c) ? (N.mute[c] - Date.now() > 1e10 ? "계속 꺼짐" : dayName(N.mute[c]) + " " + hm(N.mute[c]) + "까지 꺼짐") : "켜짐"))); return b; }));
 }

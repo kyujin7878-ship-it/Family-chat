@@ -1,5 +1,5 @@
 <resources>
-    <color name="bg">#FFFBFC</color><color name="rose">#A8426A</color>
-    <style name="A" parent="android:Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/bg</item><item name="android:colorAccent">#B5476F</item></style>
-    <style name="Ring" parent="android:Theme.Material.NoActionBar.TranslucentDecor"><item name="android:windowBackground">#7C3354</item></style>
+    <color name="bg">#F3FAFF</color><color name="rose">#1F7EBD</color>
+    <style name="A" parent="android:Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/bg</item><item name="android:colorAccent">#1F7EBD</item></style>
+    <style name="Ring" parent="android:Theme.Material.NoActionBar.TranslucentDecor"><item name="android:windowBackground">#1D5A84</item></style>
 </resources>

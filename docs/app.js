@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.43";
+const VERSION = "1.44";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -172,7 +172,7 @@ function listen() {
       const [m] = await dec([p.new]); merge(m.chat, [m]);
       if (S.typing.get(m.chat)?.uid === m.author) S.typing.delete(m.chat);
       if (m.author !== S.me.id && m.kind !== "call" && !(S.chat === m.chat && !document.hidden)) alertIn(m);
-      renderList(); if (m.chat === S.chat) { renderMsgs(); markRead(); }
+      renderList(); if (m.chat === S.chat || (S.chat && m.kind === "call")) { renderMsgs(); markRead(); }
     })
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, async p => { const [m] = await dec([p.new]); if (list(m.chat).some(x => x.id === m.id)) { merge(m.chat, [m]); renderList(); if (m.chat === S.chat) renderMsgs(); } })
     .on("postgres_changes", { event: "DELETE", schema: "public", table: "messages" }, p => drop(p.old.id))
@@ -181,7 +181,7 @@ function listen() {
     .subscribe(s => { if (s === "SUBSCRIBED") { if (!first) syncSoon(); first = false; } });
   openChans();
 }
-function drop(id) { for (const [c, l] of S.msgs) if (l.some(m => m.id === id)) { const x = l.find(m => m.id === id); if (x.path) caches.open("a-media").then(k => k.delete("https://media.local/" + x.path)).catch(() => { }); if (S.reply?.id === id) { S.reply = null; replyBar(); } if (S.edit?.id === id) endEdit(); S.msgs.set(c, l.filter(m => m.id !== id)); renderList(); if (c === S.chat) renderMsgs(); } }
+function drop(id) { setTimeout(() => S.chat && renderMsgs()); for (const [c, l] of S.msgs) if (l.some(m => m.id === id)) { const x = l.find(m => m.id === id); if (x.path) caches.open("a-media").then(k => k.delete("https://media.local/" + x.path)).catch(() => { }); if (S.reply?.id === id) { S.reply = null; replyBar(); } if (S.edit?.id === id) endEdit(); S.msgs.set(c, l.filter(m => m.id !== id)); renderList(); if (c === S.chat) renderMsgs(); } }
 function openChans() {
   for (const c of chats()) {
     if (S.chans.has(c)) continue;
@@ -226,11 +226,10 @@ const open1 = c => { if (S.chat) location.replace("#" + c); else location.hash =
 function profile(m) {
   const me = m.id === S.me.id, close = () => $(".sheetbg")?.remove();
   sheet(h("div", { className: "prof" }, avatar(null, m), h("b", {}, m.name), h("small", {}, me ? "나" : online(m.id) ? "접속 중" : "오프라인"),
-    h("div", { className: "ctl" }, ...(me ? [["gear", "내 설정", () => { location.hash = "settings"; }]] : [["chat", "1:1 채팅", () => open1(dm(m.id))], ["phone", "음성통화", () => { open1(dm(m.id)); Call.start(dm(m.id)); }]]).map(([i, t, go]) => h("button", { onclick: () => { close(); go(); } }, h("span", { className: "cb" }, icon(i)), t)))));
+    h("div", { className: "ctl" }, ...(me ? [["gear", "내 설정", () => { location.hash = "settings"; }]] : [["phone", "음성통화", () => Call.start(dm(m.id))]]).map(([i, t, go]) => h("button", { onclick: () => { close(); go(); } }, h("span", { className: "cb" }, icon(i)), t)))));
 }
-const count = c => { const n = unread(c); return n > 0 && h("span", { className: "badge" + (muted(c) ? " off" : "") }, n > 99 ? "99+" : String(n)); };
 function familyList(L) {
-  const row = m => { const a = avatar(null, m); a.classList.add("lamp", m.id === S.me.id || online(m.id) ? "on" : "off"); return h("button", { className: "row fam", onclick: () => m.id !== S.me.id && unread(dm(m.id)) ? open1(dm(m.id)) : profile(m) }, a, h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : typingText(dm(m.id)) || (Call.active(dm(m.id)) ? "음성통화 중" : online(m.id) ? "접속 중" : ""))), m.id !== S.me.id && count(dm(m.id))); };
+  const row = m => { const a = avatar(null, m); a.classList.add("lamp", m.id === S.me.id || online(m.id) ? "on" : "off"); return h("button", { className: "row fam", onclick: () => profile(m) }, a, h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : typingText(dm(m.id)) || (Call.active(dm(m.id)) ? "음성통화 중" : online(m.id) ? "접속 중" : "")))); };
   // 늘 아빠·엄마·오빠·동생 순서로. 아직 안 들어온 가족도 자리를 보여 준다
   const all = cfg.family.map((name, i) => S.members.find(m => m.login === loginId(i)) || { id: "", name, login: loginId(i) });
   const wait = m => { const a = avatar(null, m); a.classList.add("lamp", "off"); return h("div", { className: "row fam wait" }, a, h("div", { className: "mid" }, h("b", {}, m.name))); };
@@ -238,10 +237,9 @@ function familyList(L) {
 }
 function renderList() {
   const L = $(".list"); if (!L || !S.me) return;
-  const t = chats().reduce((a, c) => a + unread(c), 0); document.title = t ? `(${t}) 헌이네톡` : "헌이네톡"; navigator.setAppBadge?.(t).catch(() => { });
+  const t = unread(FAMILY); document.title = t ? `(${t}) 헌이네톡` : "헌이네톡"; navigator.setAppBadge?.(t).catch(() => { });
   $(".side h1").textContent = `우리가족 - ${S.members.length}명`; $(".tabs [data-t=family]").classList.add("on");
-  // 채팅 버튼에는 단톡방, 가족 버튼에는 1:1 대화의 안 읽은 수
-  const g = unread(FAMILY); for (const [k, n] of [["chats", g], ["family", t - g]]) { const e = $(`.tabs [data-t=${k}] em`); e.hidden = !n; e.textContent = n > 99 ? "99+" : n; }
+  const e = $(".tabs [data-t=chats] em"); e.hidden = !t; e.textContent = t > 99 ? "99+" : t; // 단톡방의 안 읽은 수
   familyList(L);
 }
 
@@ -250,10 +248,10 @@ let stick = true, nodes = new Map(), lastTyping = 0;
 function route() {
   if (!S.me) return;
   const k = location.hash.slice(1);
-  if (k.startsWith("answer-")) { Call.auto = { c: k.slice(7), t: Date.now() }; return location.replace("#" + k.slice(7)); }
+  if (k.startsWith("answer-")) { Call.auto = { c: k.slice(7), t: Date.now() }; return location.replace("#" + (k.slice(7) === FAMILY ? FAMILY : "")); }
   $(".view")?.remove(); $(".set")?.remove(); $(".sheetbg")?.remove();
   if (k === "settings") return settings(); if (k === "notice") return noticePage(); if (k === "notice-show") return showPage(); if (k === "view") return viewPage(); if (k === "media") return mediaPage();
-  const c = chats().includes(k) ? k : null;
+  const c = k === FAMILY ? k : null; // 개인톡은 없다. 1:1 은 통화만
   if (c === S.chat && (c || $(".pick"))) return;
   if (S.chat && $("#msg") && !S.edit) S.drafts.set(S.chat, $("#msg").value);
   S.chat = c; S.reply = S.edit = null; stick = true; nodes = new Map();
@@ -301,7 +299,7 @@ function callMenu() { // 나를 뺀 가족에게 한 명씩, 또는 모두에게
   if (Call.cur) return Call.show(true); if (Call.active(FAMILY)) return Call.join(FAMILY);
   const row = (av, name, s, go, off) => h("button", { className: "it cl" + (off ? " off" : ""), onclick: () => { if (off) return toast(name === "전체 통화" ? "아직 들어온 가족이 없어요." : name + "님은 아직 앱에 안 들어왔어요."); $(".sheetbg")?.remove(); go(); } }, av, h("div", { className: "t" }, name, s && h("small", {}, s)), h("span", { className: "cg" }, icon("phone")));
   const who = cfg.family.map((name, i) => S.members.find(m => m.login === loginId(i)) || { id: "", name, login: loginId(i) }).filter(m => m.id !== S.me.id);
-  sheet(h("h2", {}, "음성통화"), ...who.map(m => { const a = avatar(null, m), on = m.id && online(m.id); a.classList.add("lamp", on ? "on" : "off"); return row(a, m.name, on ? "접속 중" : "", () => { open1(dm(m.id)); Call.start(dm(m.id)); }, !m.id); }),
+  sheet(h("h2", {}, "음성통화"), ...who.map(m => { const a = avatar(null, m), on = m.id && online(m.id); a.classList.add("lamp", on ? "on" : "off"); return row(a, m.name, on ? "접속 중" : "", () => Call.start(dm(m.id)), !m.id); }),
     row(null, "전체 통화", who.map(m => m.name).join(", "), () => Call.start(FAMILY), S.members.length < 2));
 }
 function menList() { // 단톡방에서 @ 를 치면 가족 이름을 보여 준다
@@ -316,7 +314,9 @@ function linkify(t) { const out = []; let i = 0; for (const m of t.matchAll(/htt
 function renderMsgs() {
   const W = $(".wall"), c = S.chat; if (!W || !c) return;
   const out = [h("div", { className: "sp" })], keep = new Map(); let day, prev;
-  const L = list(c), min = m => m.created_at && hm(m.created_at) + dayKey(m.created_at);
+  const base = list(c), from = S.more.get(c) && base[0]?.created_at; // 1:1 통화 기록은 통화한 두 사람의 단톡방 화면에만 섞어 보여 준다
+  const own = chats().filter(x => x !== c).flatMap(x => list(x).filter(m => m.kind === "call" && (!from || m.created_at > from)));
+  const L = own.length ? [...base, ...own].sort((a, b) => a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0) : base, min = m => m.created_at && hm(m.created_at) + dayKey(m.created_at);
   for (const [i, m] of L.entries()) {
     if (dayKey(m.created_at) !== day) { day = dayKey(m.created_at); out.push(h("div", { className: "day" }, dayName(m.created_at))); prev = null; }
     const first = !prev || prev.author !== m.author || min(prev) !== min(m), nx = L[i + 1], last = !nx || nx.author !== m.author || min(nx) !== min(m);

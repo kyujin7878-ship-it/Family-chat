@@ -126,8 +126,9 @@ select.in{appearance:none;background:url("data:image/svg+xml,%3Csvg xmlns='http:
 /* 접속 표시: 녹색불은 접속 중, 빨간불은 접속 안 함 */
 .lamp{position:relative}.av.lamp::after{content:"";position:absolute;right:-3px;bottom:-3px;width:15px;height:15px;border-radius:50%;border:2.5px solid var(--bg);background:#e5484d}.av.lamp.on::after{background:#30c463;box-shadow:0 0 7px #30c463}
 /* 가족 배경 사진: 로그인한 뒤에만 불러온다 */
-.photo .main{background:linear-gradient(light-dark(#ffd9e74d,#3a102773),light-dark(#ffc4da66,#2a0a1c8c)),linear-gradient(#ef7fab94,#ef7fab59 55%),var(--photo) center/cover;background-blend-mode:normal,color,normal}
-.photo .side{background:linear-gradient(light-dark(#fff4f8b8,#1c1016b0),light-dark(#fff4f88f,#1c101685) 40%,transparent 66%)}
+.photo .main{background:linear-gradient(light-dark(#fff0,#00000040),light-dark(#fff0,#00000040)),var(--photo) center/cover}
+.photo .side{background:none}
+.photo .row{background:light-dark(#ffeaf2cc,#47202fc2)}.photo .side header,.photo .room header,.photo .tabs,.photo .foot{background:light-dark(#ffdce8db,#451d2edb)}.photo .tip,.photo .join{background:light-dark(#ffe6eed1,#54283bd1)}.photo .sec{color:var(--ink)}
 .photo .room,.photo .pick,.photo .wall{background:none}
 .photo .nm,.photo .mt{background:color-mix(in srgb,var(--bg) 72%,transparent);border-radius:8px;padding:1px 6px;width:fit-content;color:var(--ink)}.photo .mt:empty{display:none}
 .opt.dimmed{opacity:.45}.rd{width:22px;height:22px;border-radius:50%;border:2px solid var(--dim);flex:none}.rd.on{border:7px solid var(--blue)}.note img.av{object-fit:cover}

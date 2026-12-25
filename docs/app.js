@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.3";
+const VERSION = "1.4";
 const COLORS = ["#b8687f", "#7f8f6a", "#8a75a8", "#c08a5e", "#5f8a9a", "#a86a94"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -204,8 +204,7 @@ function shell() {
     h("div", { className: "main" },
       h("section", { className: "side" }, h("header", {}, h("h1", {}, "채팅")), h("div", { className: "tip", hidden: true }), h("div", { className: "list" }),
         h("nav", { className: "tabs" }, ...[["family", "user", "가족"], ["chats", "chat", "채팅"], ["more", "more", "더보기"]].map(([k, i, t]) => h("button", { "data-t": k, onclick: () => { if (k === "more") location.hash = "settings"; else { tab = k; renderList(); } } }, icon(i), h("span", {}, t), k === "chats" && h("em", { hidden: true }))))),
-      h("section", { className: "room" })),
-    h("button", { className: "upd", hidden: true, onclick: doUpdate }, icon("save"), h("span", {}, "에이 업데이트")));
+      h("section", { className: "room" })));
   showUpdate(); tip();
 }
 function typingText(chat) { const t = S.typing.get(chat); return t && Date.now() - t.t < 4000 && t.uid !== S.me.id ? (chat === FAMILY ? (member(t.uid)?.name || "") + " 입력 중…" : "입력 중…") : ""; }
@@ -673,7 +672,7 @@ addEventListener("resize", () => { if ($(".snow")) Snow.size(); });
 
 /* ---------- 업데이트: 새 버전이 올라오면 하단 버튼 표시 ---------- */
 let reg;
-function showUpdate() { const b = $(".upd"); if (b) b.hidden = !S.upd; }
+function showUpdate() { if (S.upd && !$(".upd")) document.body.append(h("button", { className: "upd", onclick: doUpdate }, icon("save"), h("span", {}, "업데이트"))); } // 로그인 화면에서도 보이도록 화면 맨 위에 띄운다
 async function checkUpdate() { try { await reg?.update(); const w = reg?.installing; if (w) await new Promise(r => { w.addEventListener("statechange", () => /installed|redundant/.test(w.state) && r()); setTimeout(r, 15000); }); } catch { } mark(); }
 function mark() { if (reg?.waiting && navigator.serviceWorker.controller) { const first = !S.upd; S.upd = true; showUpdate(); if (first) { toast("새 버전이 나왔어요. 아래 버튼을 눌러 주세요."); announce(); } } }
 function doUpdate() {

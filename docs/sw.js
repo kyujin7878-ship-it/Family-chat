@@ -1,11 +1,11 @@
 // 수정해서 올릴 때마다 이 버전과 version.json 을 같이 올리면, 가족 폰에 업데이트 버튼이 뜹니다.
 importScripts("crypt.js");
-const VERSION = "1.3";
+const VERSION = "1.4";
 const SHELL = "a-shell-" + VERSION;
 const FILES = ["./", "app.js", "crypt.js", "style.css", "config.js", "supabase.js", "manifest.webmanifest", "icon-192.png"];
 // 아직 서버 주소가 없던 화면은 버튼을 누를 수 없으니 저절로 새 버전으로 바꾼다
 let auto = false;
-async function wasWaiting() { for (const k of await caches.keys()) if (k.startsWith("a-shell-") && k !== SHELL) { if (k === "a-shell-1.2") return true; /* 초대 링크를 묻던 화면 */ const r = await (await caches.open(k)).match(new URL("config.js", self.registration.scope).href); if (r && /url:\s*""/.test(await r.text())) return true; } return false; }
+async function wasWaiting() { for (const k of await caches.keys()) if (k.startsWith("a-shell-") && k !== SHELL) { if (/-1\.[23]$/.test(k)) return true; /* 로그인 화면에 업데이트 버튼이 없던 버전 */ const r = await (await caches.open(k)).match(new URL("config.js", self.registration.scope).href); if (r && /url:\s*""/.test(await r.text())) return true; } return false; }
 self.addEventListener("install", e => e.waitUntil((async () => {
   const c = await caches.open(SHELL);
   await Promise.all(FILES.map(async f => {

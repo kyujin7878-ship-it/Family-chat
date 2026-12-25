@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.25";
+const VERSION = "1.26";
 const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -266,7 +266,7 @@ function renderRoom() {
   const wall = h("div", { className: "wall", onscroll: () => { stick = wall.scrollHeight - wall.scrollTop - wall.clientHeight < 80; down.hidden = stick; if (wall.scrollTop < 120) older(); } });
   const down = h("button", { className: "down", hidden: true, "aria-label": "맨 아래로", onclick: () => { stick = true; bottom(); } }, icon("down"));
   R.replaceChildren(
-    h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }, "back"), h("button", { className: "who", onclick: () => c === FAMILY ? muteMenu(c) : profile(other(c)) }, h("div", {}, h("b", {}, title(c), c === FAMILY && h("i", { className: "cnt" }, String(S.members.length))), h("small", { id: "sub" }))), ib("bell", "알림 설정", () => muteMenu(c)), ib("phone", "음성통화", () => Call.start(c))),
+    h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }, "back"), h("button", { className: "who", onclick: () => c === FAMILY ? muteMenu(c) : profile(other(c)) }, h("div", {}, h("b", {}, title(c), c === FAMILY && h("i", { className: "cnt" }, String(S.members.length))), h("small", { id: "sub" }))), ib("bell", "알림 설정", () => muteMenu(c)), ib("phone", "음성통화", () => c === FAMILY ? callMenu() : Call.start(c))),
     h("div", { className: "join", hidden: true }, h("span", {}, "음성통화 중이에요"), h("button", { className: "btn g", onclick: () => Call.join(c) }, "참여")),
     h("div", { className: "wrap" }, wall, down),
     h("div", { className: "foot" }, h("div", { className: "mens", hidden: true }), h("div", { className: "rep", hidden: true }), h("div", { className: "bar" }, ib("plus", "사진·동영상 보내기", () => file.click()), file, h("div", { className: "fld" }, box), ib("send", "보내기", sendText, "send"))));
@@ -296,6 +296,13 @@ async function older() {
 const ALL = "모두", menRe = () => new RegExp("(^|\\s)@(" + [ALL, ...S.members.map(m => m.name)].sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "g");
 const callsMe = m => m.chat === FAMILY && m.kind !== "call" && m.author !== S.me.id && [...String(m.body || "").matchAll(menRe())].some(x => x[2] === ALL || x[2] === S.me.name);
 function mentions(t) { const out = []; let i = 0; for (const m of t.matchAll(menRe())) { const at = m.index + m[1].length; out.push(t.slice(i, at), h("b", { className: "men" + (m[2] === ALL || m[2] === S.me.name ? " me" : "") }, "@" + m[2])); i = at + m[2].length + 1; } out.push(t.slice(i)); return out; }
+function callMenu() { // 나를 뺀 가족에게 한 명씩, 또는 모두에게 전화
+  if (Call.cur) return Call.show(true); if (Call.active(FAMILY)) return Call.join(FAMILY);
+  const row = (av, name, s, go, off) => h("button", { className: "it cl" + (off ? " off" : ""), onclick: () => { if (off) return toast(name === "전체 통화" ? "아직 들어온 가족이 없어요." : name + "님은 아직 앱에 안 들어왔어요."); $(".sheetbg")?.remove(); go(); } }, av, h("div", { className: "t" }, name, s && h("small", {}, s)), h("span", { className: "cg" }, icon("phone")));
+  const who = cfg.family.map((name, i) => S.members.find(m => m.login === loginId(i)) || { id: "", name, login: loginId(i) }).filter(m => m.id !== S.me.id);
+  sheet(h("h2", {}, "음성통화"), ...who.map(m => { const a = avatar(null, m), on = m.id && online(m.id); a.classList.add("lamp", on ? "on" : "off"); return row(a, m.name, on ? "접속 중" : "", () => { open1(dm(m.id)); Call.start(dm(m.id)); }, !m.id); }),
+    row(avatar(FAMILY), "전체 통화", who.map(m => m.name).join(", "), () => Call.start(FAMILY), S.members.length < 2));
+}
 function menList() { // 단톡방에서 @ 를 치면 가족 이름을 보여 준다
   const L = $(".mens"), b = $("#msg"); if (!L || !b) return; const q = S.chat === FAMILY && /(?:^|\s)@([^\s@]*)$/.exec(b.value.slice(0, b.selectionStart));
   const who = q ? [...S.members.filter(m => m.id !== S.me.id), { name: ALL }].filter(m => m.name.startsWith(q[1])) : []; L.hidden = !who.length;

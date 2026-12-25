@@ -66,7 +66,7 @@ async function fn(action, body = {}) {
 const FIRST = "0000"; // 처음 비밀번호는 모두 같다. 실제 보호는 초대 링크에 든 열쇠가 한다
 let invite = null; const readInvite = t => { const m = String(t).match(/#?join-([A-Za-z0-9]+)(?:\.([\w-]{43}))?\s*$/); return m && { code: m[1], key: m[2] }; };
 const loginId = i => "family" + (+i + 1); // 화면에는 닉네임만 보인다
-const APK = "https://github.com/kyujin7878-ship-it/Family-chat/releases/download/apk/A.apk";
+const APK = "https://github.com/kyujin7878-ship-it/Family-chat/raw/main/A.apk";
 function installScreen() { // 안드로이드 브라우저에서 초대 링크를 열면 앱부터 받게 한다
   const v = invite; $(".login")?.remove(); $("#app").style.display = "none";
   document.body.append(h("div", { className: "login" }, h("form", { onsubmit: e => e.preventDefault() }, h("img", { src: "icon-192.png", alt: "" }), h("h1", {}, "에이"),
@@ -677,6 +677,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) retur
 addEventListener("online", syncSoon);
 
 /* ---------- 시작 ---------- */
+if (AN && cfg.fb) AN.firebase(JSON.stringify(cfg.fb));
 setupSW();
 if (!cfg.url || !cfg.key) $("#app").replaceChildren(h("div", { className: "empty" }, "서버 주소를 아직 넣지 않았어요."));
 else {

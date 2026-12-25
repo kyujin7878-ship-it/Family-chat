@@ -38,7 +38,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "AndroidA");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) { if (ours(r.getUrl())) return false; if (r.isForMainFrame()) outside(r.getUrl()); return true; }
-            @Override public void onReceivedError(WebView w, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) w.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='font:17px sans-serif;text-align:center;padding-top:40vh;color:#85727a'>인터넷에 연결되면 다시 열려요.", "text/html", "utf-8", null); if (r.isForMainFrame()) w.postDelayed(() -> w.loadUrl(BuildConfig.HOME), 4000); }
+            @Override public void onReceivedError(WebView w, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame()) waiting("인터넷에 연결되면 다시 열려요."); }
+            @Override public void onReceivedHttpError(WebView w, WebResourceRequest r, WebResourceResponse e) { if (r.isForMainFrame()) waiting("앱을 준비하고 있어요. 잠시 뒤 다시 열려요."); }
             @Override public boolean onRenderProcessGone(WebView w, RenderProcessGoneDetail d) { recreate(); return true; }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -53,6 +54,10 @@ public class MainActivity extends Activity {
             }
         });
         String h = hash(getIntent()); web.loadUrl(BuildConfig.HOME + (h.isEmpty() ? "" : "#" + h)); if (h.startsWith("answer-")) Ring.stop(this, null);
+    }
+    private void waiting(String t) { // 화면을 못 불러오면 안내를 보이고 스스로 다시 시도
+        web.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><style>:root{color-scheme:light dark}body{font:17px sans-serif;text-align:center;padding-top:40vh;color:#a08590;background:light-dark(#fffbfc,#1a1417)}</style>" + t, "text/html", "utf-8", null);
+        web.postDelayed(() -> { if (me == this) web.loadUrl(BuildConfig.HOME); }, 6000);
     }
     private void bars() { boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; int c = dark ? 0xFF1A1417 : 0xFFFFFBFC; Window w = getWindow(); w.setStatusBarColor(c); w.setNavigationBarColor(c); w.getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); web.setBackgroundColor(c); }
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); bars(); }
@@ -82,6 +87,7 @@ public class MainActivity extends Activity {
     /** 웹 화면에서 부르는 폰 기능. 우리 주소의 화면만 이 창에 열린다 */
     class Bridge {
         @JavascriptInterface public int version() { return BuildConfig.VERSION_CODE; }
+        @JavascriptInterface public void firebase(String v) { if (v == null || v.length() > 2000 || v.equals(App.prefs(MainActivity.this).getString("fb", ""))) return; App.prefs(MainActivity.this).edit().putString("fb", v).commit(); runOnUiThread(() -> App.firebase(MainActivity.this)); }
         @JavascriptInterface public String token() { return App.prefs(MainActivity.this).getString("fcm", ""); }
         @JavascriptInterface public void setKey(String k) { App.prefs(MainActivity.this).edit().putString("key", k).apply(); }
         @JavascriptInterface public boolean notifyOn() { return NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled(); }

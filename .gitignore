@@ -1,5 +1,5 @@
 *.jks
-*.apk
+KEY_*
 build/
 .gradle/
 local.properties

@@ -33,7 +33,7 @@ public class PushService extends org.unifiedpush.android.connector.PushService {
         if (!nm.areNotificationsEnabled()) return;
         try {
             if (type.equals("unring")) { Ring.stop(this, chat); return; }
-            if (type.equals("call")) { if (!App.visible && System.currentTimeMillis() - sent < 50000) Ring.start(this, chat, d.get("title"), "family".equals(chat) ? "헌이네톡방 통화 · 눌러서 받기" : d.get("body")); return; }
+            if (type.equals("call")) { if (!App.visible && System.currentTimeMillis() - sent < 50000) Ring.start(this, chat, d.get("title"), "family".equals(chat) ? "전체전화 · 눌러서 받기" : d.get("body")); return; }
             if (type.equals("update")) {
                 nm.notify("update", 1, new NotificationCompat.Builder(this, App.channel(this, false)).setSmallIcon(R.drawable.badge).setColor(App.prefs(this).getInt("color", 0xFFC43D75)).setContentTitle(d.get("title")).setContentText(d.get("body")).setStyle(new NotificationCompat.BigTextStyle().bigText(d.get("body"))).setContentIntent(open(this, "", 1)).setAutoCancel(true).build()); return;
             }

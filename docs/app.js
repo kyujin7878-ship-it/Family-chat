@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.47";
+const VERSION = "1.48";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -49,6 +49,7 @@ const dm = id => [S.me.id, id].sort().join("_");
 const chats = () => [FAMILY, ...S.members.filter(m => m.id !== S.me.id).map(m => dm(m.id))];
 const other = chat => member(chat.split("_").find(i => i !== S.me.id));
 const title = chat => chat === FAMILY ? "헌이네톡방" : other(chat)?.name || "나간 가족";
+const callTitle = chat => chat === FAMILY ? "전체전화" : title(chat);
 const list = chat => S.msgs.get(chat) || [];
 const summary = m => m.kind === "image" ? (m.body || "사진") : m.kind === "video" ? (m.body || "동영상") : m.kind === "call" ? "보이스톡" : m.body;
 const color = m => COLORS[((parseInt(m?.login?.slice(6)) || 1) - 1) % COLORS.length];
@@ -297,10 +298,10 @@ const callsMe = m => m.chat === FAMILY && m.kind !== "call" && m.author !== S.me
 function mentions(t) { const out = []; let i = 0; for (const m of t.matchAll(menRe())) { const at = m.index + m[1].length; out.push(t.slice(i, at), h("b", { className: "men" + (m[2] === ALL || m[2] === S.me.name ? " me" : "") }, "@" + m[2])); i = at + m[2].length + 1; } out.push(t.slice(i)); return out; }
 function callMenu() { // 나를 뺀 가족에게 한 명씩, 또는 모두에게 전화
   if (Call.cur) return Call.show(true); if (Call.active(FAMILY)) return Call.join(FAMILY);
-  const row = (av, name, s, go, off) => h("button", { className: "it cl" + (off ? " off" : ""), onclick: () => { if (off) return toast(name === "전체 통화" ? "아직 들어온 가족이 없어요." : name + "님은 아직 앱에 안 들어왔어요."); $(".sheetbg")?.remove(); go(); } }, av, h("div", { className: "t" }, name, s && h("small", {}, s)), h("span", { className: "cg" }, icon("phone")));
+  const row = (av, name, s, go, off) => h("button", { className: "it cl" + (off ? " off" : ""), onclick: () => { if (off) return toast(name === "전체전화" ? "아직 들어온 가족이 없어요." : name + "님은 아직 앱에 안 들어왔어요."); $(".sheetbg")?.remove(); go(); } }, av, h("div", { className: "t" }, name, s && h("small", {}, s)), h("span", { className: "cg" }, icon("phone")));
   const who = cfg.family.map((name, i) => S.members.find(m => m.login === loginId(i)) || { id: "", name, login: loginId(i) }).filter(m => m.id !== S.me.id);
   sheet(h("h2", {}, "음성통화"), ...who.map(m => { const a = avatar(null, m), on = m.id && online(m.id); a.classList.add("lamp", on ? "on" : "off"); return row(a, m.name, on ? "접속 중" : "", () => Call.start(dm(m.id)), !m.id); }),
-    row(null, "전체 통화", who.map(m => m.name).join(", "), () => Call.start(FAMILY), S.members.length < 2));
+    row(null, "전체전화", who.map(m => m.name).join(", "), () => Call.start(FAMILY), S.members.length < 2));
 }
 function menList() { // 헌이네톡방에서 @ 를 치면 가족 이름을 보여 준다
   const L = $(".mens"), b = $("#msg"); if (!L || !b) return; const q = S.chat === FAMILY && /(?:^|\s)@([^\s@]*)$/.exec(b.value.slice(0, b.selectionStart));
@@ -527,7 +528,7 @@ const Call = {
       try { this.ice = (await fn("ice")).ice; } catch { this.ice = [{ urls: "stun:stun.l.google.com:19302" }]; }
       this.cur = { chat: c, id: info.id, at: info.at, by: info.by, mic, mute: false, pcs: new Map(), since: 0, born: Date.now(), alone: 0, talk: new Set() };
       mic.getAudioTracks()[0].onended = () => this.cur?.mic === mic && toast("마이크가 끊겼어요.");
-      AN?.callStart(title(c)); track(c); this.show(true); headSub(); renderList();
+      AN?.callStart(callTitle(c)); track(c); this.show(true); headSub(); renderList();
       this.timer = setInterval(() => this.tick(), 250); try { this.wl = await navigator.wakeLock?.request("screen"); } catch { }
       for (const s of this.early.splice(0)) if (s.p.call === info.id && Date.now() - s.t < 15000) this.signal(c, s.p);
       this.presence(c);
@@ -601,20 +602,20 @@ const Call = {
     this.ringing = { chat: c, id: p.call.id }; const m = member(p.call.by) || member(p.uid);
     if (N.sound && AN?.playSound && !document.hidden) AN.playSound("call");
     const go = () => { if (AN && document.hidden) return; if (N.sound && !AN?.playSound) tone(660, 0, .35, .2), tone(830, .4, .35, .2), tone(660, .8, .35, .2); if (N.vib) navigator.vibrate?.([500, 250, 500]); }; go(); this.ringT = setInterval(go, 2200); this.ringEnd = setTimeout(() => { this.dismissed.add(p.call.id); this.stopRing(); }, Math.max(3000, 60000 - (Date.now() - p.call.at)));
-    $(".phone")?.remove(); document.body.append(h("div", { className: "ov phone", role: "dialog", "aria-label": "걸려 온 통화" }, h("div", { className: "t" }, m?.name || ""), h("p", { className: "s" }, c === FAMILY ? "헌이네톡방 음성통화" : "음성통화"), h("div", { className: "faces" }, h("div", { className: "face" }, avatar(null, m))),
+    $(".phone")?.remove(); document.body.append(h("div", { className: "ov phone", role: "dialog", "aria-label": "걸려 온 통화" }, h("div", { className: "t" }, m?.name || ""), h("p", { className: "s" }, c === FAMILY ? "전체전화" : "음성통화"), h("div", { className: "faces" }, h("div", { className: "face" }, avatar(null, m))),
       h("div", { className: "ctl" }, h("div", {}, h("button", { className: "cb r", "aria-label": "거절", onclick: () => this.decline() }, icon("phone")), "거절"), h("div", {}, h("button", { className: "cb g", "aria-label": "받기", onclick: () => this.join(c) }, icon("phone")), "받기"))));
   },
   stopRing() { if (!this.ringing) return; AN?.stopRing(); AN?.stopSound?.(); clearInterval(this.ringT); clearTimeout(this.ringEnd); this.ringing = null; navigator.vibrate?.(0); if (!this.cur) $(".phone")?.remove(); },
   show(on) { this.open = on; $(".phone")?.remove(); if (on) document.body.append(h("div", { className: "ov phone", role: "dialog", "aria-label": "통화" })); this.sig = ""; this.draw(); },
   draw() {
     const k = this.cur; if (!k) return; const ppl = this.peers(k.chat, k.id), time = k.since ? mmss((Date.now() - k.since) / 1000) : ppl.length ? "연결 중…" : "거는 중…";
-    const B = $(".callbar"); B.hidden = this.open; B.textContent = `${title(k.chat)} · ${time} · 눌러서 돌아가기`; if (!this.open) return;
+    const B = $(".callbar"); B.hidden = this.open; B.textContent = `${callTitle(k.chat)} · ${time} · 눌러서 돌아가기`; if (!this.open) return;
     const P = $(".phone"); if (!P) return; const talk = new Set((k.talkS || "").split(","));
     const sig = JSON.stringify([ppl.map(p => [p.sid, p.call.mute, k.pcs.get(p.sid)?.ok]), k.mute, k.loud]);
     if (sig !== this.sig) {
       this.sig = sig; const face = (m, s, sid, w) => h("div", { className: "face" + (w ? " w" : ""), "data-s": sid }, avatar(null, m), m?.name || "", h("small", {}, s));
       const invited = (k.chat === FAMILY ? S.members : [other(k.chat)]).filter(m => m && m.id !== S.me.id && !ppl.some(p => p.uid === m.id));
-      P.replaceChildren(h("div", { style: { display: "flex" } }, ib("down", "작게 보기", () => this.show(false))), h("div", { className: "t" }, title(k.chat)), h("p", { className: "s", id: "ct" }),
+      P.replaceChildren(h("div", { style: { display: "flex" } }, ib("down", "작게 보기", () => this.show(false))), h("div", { className: "t" }, callTitle(k.chat)), h("p", { className: "s", id: "ct" }),
         h("div", { className: "faces" }, ...S.members.flatMap(m => m.id === S.me.id ? [face(m, k.mute ? "음소거" : "나", "me")] : invited.includes(m) ? [face(m, "대기", "", true)] : ppl.filter(p => p.uid === m.id).map(p => face(m, !k.pcs.get(p.sid)?.ok ? "연결 중…" : p.call.mute ? "음소거" : "", p.sid)))),
         h("div", { className: "ctl" }, h("div", {}, h("button", { className: "cb" + (k.mute ? " on" : ""), "aria-label": "음소거", "aria-pressed": k.mute, onclick: () => { k.mute = !k.mute; k.mic.getAudioTracks().forEach(t => t.enabled = !k.mute); track(k.chat); this.draw(); } }, icon("mic")), k.mute ? "소리 켜기" : "음소거"), AN && h("div", {}, h("button", { className: "cb" + (k.loud ? " on" : ""), "aria-label": "스피커", "aria-pressed": !!k.loud, onclick: () => { k.loud = !k.loud; AN.speaker(k.loud); this.draw(); } }, icon("loud")), "스피커"), h("div", {}, h("button", { className: "cb r", "aria-label": "끊기", onclick: () => this.leave() }, icon("phone")), "끊기")));
     }

@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.14";
+const VERSION = "1.15";
 const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -632,7 +632,7 @@ async function settings() {
     opt("알림과 소리", on ? "켜짐" : "꺼짐", () => { location.hash = "notice"; }),
     h("h2", {}, "가족"), ...S.members.map(m => { const o = opt(m.name, m.owner ? "관리자" : null, S.me.owner && m.id !== S.me.id ? () => manage(m) : null); o.prepend(avatar(null, m)); return o; }));
   if (S.me.owner) P.append(opt("배경 사진", "가족 모두의 화면이 함께 바뀌어요.", () => sheet(h("h2", {}, "배경 사진"), item("image", "사진 고르기", () => { const f = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { f.remove(); if (f.files[0]) Bg.set(f.files[0]); } }); document.body.append(f); f.click(); }), document.body.classList.contains("photo") && item("trash", "배경 없애기", () => Bg.clear(), true))));
-  P.append(h("h2", {}, "앱"), h("label", { className: "opt" }, h("div", { className: "t" }, "눈 오는 효과"), h("input", { type: "checkbox", className: "sw", role: "switch", checked: Snow.on(), onchange: e => Snow.set(e.target.checked) })), store, opt("버전", VERSION, async () => { await checkUpdate(); if (!S.upd) toast("최신 버전이에요."); }), h("button", { className: "opt", style: { color: "var(--red)" }, onclick: () => ask("로그아웃할까요?", "이 폰에서는 새 메시지 알림이 오지 않아요.", "로그아웃", logout) }, "로그아웃"));
+  P.append(h("h2", {}, "앱"), h("label", { className: "opt" }, h("div", { className: "t" }, "눈 오는 효과"), h("input", { type: "checkbox", className: "sw", role: "switch", checked: Snow.on(), onchange: e => Snow.set(e.target.checked) })), store, opt("버전", VERSION, async () => { await checkUpdate(); toast(S.upd ? "새 버전이 있어요. 가족 화면에서 업데이트해 주세요." : "최신 버전이에요."); }), h("button", { className: "opt", style: { color: "var(--red)" }, onclick: () => ask("로그아웃할까요?", "이 폰에서는 새 메시지 알림이 오지 않아요.", "로그아웃", logout) }, "로그아웃"));
   const { data } = await sb.rpc("storage_used"); store.replaceChildren(h("div", { className: "t" }, "저장공간", h("small", {}, data == null ? "확인하지 못했어요." : `1GB 중 ${(data / 1048576).toFixed(0)}MB 사용 · 차면 오래된 동영상부터 지워요`), h("div", { className: "meter" }, h("i", { style: { width: Math.min(100, (data || 0) / 10737418.24) + "%" } }))));
 }
 function noticePage() {
@@ -697,13 +697,13 @@ addEventListener("resize", () => { if ($(".snow")) Snow.size(); });
 
 /* ---------- 업데이트: 새 버전이 올라오면 하단 버튼 표시 ---------- */
 let reg;
-function showUpdate() { if (S.upd && !$(".upd")) document.body.append(h("button", { className: "upd", onclick: doUpdate }, icon("save"), h("span", {}, "업데이트"))); } // 로그인 화면에서도 보이도록 화면 맨 위에 띄운다
+function showUpdate() { if (S.upd && !$(".upd")) document.body.append(h("button", { className: "upd", onclick: doUpdate }, h("i", {}, icon("save")), h("span", {}, "업데이트"))); } // 로그인 화면에서도 보이도록 화면 맨 위에 띄운다
 async function checkUpdate() { try { await reg?.update(); const w = reg?.installing; if (w) await new Promise(r => { w.addEventListener("statechange", () => /installed|redundant/.test(w.state) && r()); setTimeout(r, 15000); }); } catch { } mark(); }
-function mark() { if (reg?.waiting && navigator.serviceWorker.controller) { const first = !S.upd; S.upd = true; showUpdate(); if (first) { toast(S.chat ? "새 버전이 나왔어요. 메인 화면에서 업데이트해 주세요." : "새 버전이 나왔어요. 아래 버튼을 눌러 주세요."); announce(); } } }
+function mark() { if (reg?.waiting && navigator.serviceWorker.controller) { const first = !S.upd; S.upd = true; showUpdate(); if (first) { toast($(".set") ? "새 버전이 나왔어요. 가족 화면에서 업데이트해 주세요." : "새 버전이 나왔어요. 아래 버튼을 눌러 주세요."); announce(); } } }
 function doUpdate() {
   if (Call.cur) return toast("통화가 끝난 뒤 업데이트해 주세요.");
   if (S.apk && !reg?.waiting) return AN.openApk();
-  $(".upd span").textContent = "업데이트 중…"; navigator.serviceWorker.addEventListener("controllerchange", () => location.reload()); if (reg?.waiting) reg.waiting.postMessage("update"); else location.reload();
+  $(".upd").classList.add("busy"); $(".upd span").textContent = "업데이트 중…"; navigator.serviceWorker.addEventListener("controllerchange", () => location.reload()); if (reg?.waiting) reg.waiting.postMessage("update"); else location.reload();
 }
 async function announce() { try { if (S.me) { const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json(); if (AN && v.apk > AN.version()) { S.apk = true; S.upd = true; showUpdate(); } await fn("announce", { version: v.version }); } } catch { } }
 async function setupSW() {

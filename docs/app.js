@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.19";
+const VERSION = "1.20";
 const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -239,7 +239,7 @@ function route() {
   const k = location.hash.slice(1);
   if (k.startsWith("answer-")) { Call.auto = { c: k.slice(7), t: Date.now() }; return location.replace("#" + k.slice(7)); }
   $(".view")?.remove(); $(".set")?.remove(); $(".sheetbg")?.remove();
-  if (k === "settings") return settings(); if (k === "notice") return noticePage(); if (k === "notice-show") return showPage(); if (k === "view") return viewPage();
+  if (k === "settings") return settings(); if (k === "notice") return noticePage(); if (k === "notice-show") return showPage(); if (k === "view") return viewPage(); if (k === "media") return mediaPage();
   const c = chats().includes(k) ? k : null;
   if (c === S.chat && (c || $(".pick"))) return;
   if (S.chat && $("#msg")) S.drafts.set(S.chat, $("#msg").value);
@@ -249,7 +249,7 @@ function route() {
 window.addEventListener("hashchange", route);
 function renderRoom() {
   const R = $(".room"), c = S.chat; if (!c) return R.replaceChildren(h("div", { className: "pick" }, h("span", {}, "대화를 골라 주세요")));
-  const box = h("textarea", { id: "msg", placeholder: "메시지", rows: 1, value: S.drafts.get(c) || "", "aria-label": "메시지", oninput: grow, onkeydown: e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); sendText(); } }, onpaste: e => { const f = [...e.clipboardData.files]; if (f.length) { e.preventDefault(); preview(f); } } });
+  const box = h("textarea", { id: "msg", placeholder: "메시지", rows: 1, value: S.drafts.get(c) || "", "aria-label": "메시지", oninput: e => { grow(e); menList(); }, onclick: menList, onkeydown: e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); sendText(); } }, onpaste: e => { const f = [...e.clipboardData.files]; if (f.length) { e.preventDefault(); preview(f); } } });
   const file = h("input", { type: "file", id: "file", accept: "image/*,video/*", multiple: true, hidden: true, onchange: () => { const f = [...file.files]; file.value = ""; if (f.length) preview(f); } });
   const wall = h("div", { className: "wall", onscroll: () => { stick = wall.scrollHeight - wall.scrollTop - wall.clientHeight < 80; down.hidden = stick; if (wall.scrollTop < 120) older(); } });
   const down = h("button", { className: "down", hidden: true, "aria-label": "맨 아래로", onclick: () => { stick = true; bottom(); } }, icon("down"));
@@ -257,7 +257,7 @@ function renderRoom() {
     h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }, "back"), h("button", { className: "who", onclick: () => c === FAMILY ? muteMenu(c) : profile(other(c)) }, h("div", {}, h("b", {}, title(c), c === FAMILY && h("i", { className: "cnt" }, String(S.members.length))), h("small", { id: "sub" }))), ib("bell", "알림 설정", () => muteMenu(c)), ib("phone", "음성통화", () => Call.start(c))),
     h("div", { className: "join", hidden: true }, h("span", {}, "음성통화 중이에요"), h("button", { className: "btn g", onclick: () => Call.join(c) }, "참여")),
     h("div", { className: "wrap" }, wall, down),
-    h("div", { className: "foot" }, h("div", { className: "rep", hidden: true }), h("div", { className: "bar" }, ib("plus", "사진·동영상 보내기", () => file.click()), file, h("div", { className: "fld" }, box), ib("send", "보내기", sendText, "send"))));
+    h("div", { className: "foot" }, h("div", { className: "mens", hidden: true }), h("div", { className: "rep", hidden: true }), h("div", { className: "bar" }, ib("plus", "사진·동영상 보내기", () => file.click()), file, h("div", { className: "fld" }, box), ib("send", "보내기", sendText, "send"))));
   R.ondragover = e => e.preventDefault(); R.ondrop = e => { e.preventDefault(); const f = [...e.dataTransfer.files]; if (f.length) preview(f); };
   headSub(); renderMsgs(); if (matchMedia("(pointer:fine)").matches) box.focus(); requestAnimationFrame(grow);
 }
@@ -280,7 +280,19 @@ async function older() {
   if (!data || S.chat !== c) return S.more.set(c, true);
   merge(c, await dec(data)); S.more.set(c, data.length === PAGE); const from = w.scrollHeight - w.scrollTop; renderMsgs(); w.scrollTop = w.scrollHeight - from;
 }
-function linkify(t) { const out = []; let i = 0; for (const m of t.matchAll(/https?:\/\/[^\s<>"']+/g)) { out.push(t.slice(i, m.index), h("a", { href: m[0], target: "_blank", rel: "noopener noreferrer" }, m[0])); i = m.index + m[0].length; } out.push(t.slice(i)); return out; }
+/* 멘션: @이름, @모두 */
+const ALL = "모두", menRe = () => new RegExp("(^|\\s)@(" + [ALL, ...S.members.map(m => m.name)].sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "g");
+const callsMe = m => m.chat === FAMILY && m.kind !== "call" && m.author !== S.me.id && [...String(m.body || "").matchAll(menRe())].some(x => x[2] === ALL || x[2] === S.me.name);
+function mentions(t) { const out = []; let i = 0; for (const m of t.matchAll(menRe())) { const at = m.index + m[1].length; out.push(t.slice(i, at), h("b", { className: "men" + (m[2] === ALL || m[2] === S.me.name ? " me" : "") }, "@" + m[2])); i = at + m[2].length + 1; } out.push(t.slice(i)); return out; }
+function menList() { // 단톡방에서 @ 를 치면 가족 이름을 보여 준다
+  const L = $(".mens"), b = $("#msg"); if (!L || !b) return; const q = S.chat === FAMILY && /(?:^|\s)@([^\s@]*)$/.exec(b.value.slice(0, b.selectionStart));
+  const who = q ? [...S.members.filter(m => m.id !== S.me.id), { name: ALL }].filter(m => m.name.startsWith(q[1])) : []; L.hidden = !who.length;
+  L.replaceChildren(...who.map(m => h("button", { type: "button", onpointerdown: e => e.preventDefault(), onclick: () => mention(m.name, q[1].length + 1) }, m.id ? avatar(null, m) : avatar(FAMILY), m.name)));
+}
+function mention(name, cut = 0) {
+  const b = $("#msg"), p = b.selectionStart, pre = b.value.slice(0, p - cut), add = (pre && !/\s$/.test(pre) ? " " : "") + "@" + name + " "; b.value = pre + add + b.value.slice(p).replace(/^ /, ""); b.focus(); b.selectionStart = b.selectionEnd = (pre + add).length; grow(); menList();
+}
+function linkify(t) { const out = []; let i = 0; for (const m of t.matchAll(/https?:\/\/[^\s<>"']+/g)) { out.push(...mentions(t.slice(i, m.index)), h("a", { href: m[0], target: "_blank", rel: "noopener noreferrer" }, m[0])); i = m.index + m[0].length; } out.push(...mentions(t.slice(i))); return out; }
 function renderMsgs() {
   const W = $(".wall"), c = S.chat; if (!W || !c) return;
   const out = [h("div", { className: "sp" })], keep = new Map(); let day, prev;
@@ -306,7 +318,7 @@ function bubble(m, first, r, last) {
   const quote = m.reply_to && h("button", { className: "q", onclick: () => jump(m.reply_to) }, h("b", {}, (r ? member(r.author)?.name || "나간 가족" : "이전 메시지") + "에게 답장"), h("span", {}, r ? summary(r) : ""));
   const body = m.kind === "call" ? h("div", { className: "bub" }, icon("phone"), h("div", {}, m.meta.dur ? "음성통화 " + mmss(m.meta.dur) : "받지 않은 통화"))
     : pic ? h("div", { className: "pb" }, quote && h("div", { className: "bub" }, quote), photo(m), m.body && h("div", { className: "bub" }, h("span", { className: "tx" }, linkify(m.body))))
-      : h("div", { className: "bub" }, quote, h("span", { className: "tx" }, linkify(m.body)));
+      : h("div", { className: "bub" + (callsMe(m) ? " called" : "") }, quote, h("span", { className: "tx" }, linkify(m.body)));
   if (!mine) el.append(first ? h("button", { className: "ma", "aria-label": (a?.name || "") + " 프로필", onclick: () => a && profile(a) }, avatar(null, a)) : h("div", { className: "ma" }));
   el.append(h("div", { className: "col" }, !mine && first && h("div", { className: "nm" }, a?.name || "나간 가족"), h("div", { className: "ln" }, body, side)));
   let t, x, y; const menu = () => msgMenu(m);
@@ -336,6 +348,12 @@ function photo(m) {
     const show = u => box.prepend(h("img", { src: u, alt: "사진" }));
     if (m.local) show(m.local); else new IntersectionObserver((e, o) => { if (e.some(x => x.isIntersecting)) { o.disconnect(); mediaUrl(m).then(show).catch(() => { }); } }, { rootMargin: "400px" }).observe(box);
   }
+  if (m.kind === "video" && V.play && !m.state) { // 화면에 보이면 앱 안에서 소리 없이 바로 재생. 누르면 크게, 소리와 함께
+    let v, busy; new IntersectionObserver(async e => {
+      const see = e.at(-1).isIntersecting; if (!see) return v?.pause(); if (v) return v.play().catch(() => { }); if (busy) return; busy = true;
+      try { const u = m.local || await mediaUrl(m), x = h("video", { src: u, muted: true, loop: true, playsInline: true, onplaying: () => box.classList.add("live"), onerror: () => { x.remove(); box.classList.remove("live"); } }); x.muted = true; v = x; box.prepend(x); if (box.isConnected) await x.play(); } catch { busy = false; }
+    }, { threshold: .5 }).observe(box);
+  }
   if (m.state === "sending") box.append(h("span", { className: "play", id: "p-" + m.id }, m.pct || "0%"));
   else if (m.kind === "video") box.append(h("span", { className: "play" }, icon("play")), m.meta.dur ? h("span", { className: "dur" }, mmss(+m.meta.dur)) : "");
   return box;
@@ -359,6 +377,7 @@ function msgMenu(m) {
   if (m.kind === "call" || m.state === "sending") return;
   if (m.state === "fail") return sheet(item("send", "다시 보내기", () => resend(m)), item("trash", "지우기", () => drop(m.id), true));
   sheet(item("reply", "답장", () => { S.reply = m; replyBar(); $("#msg").focus(); }),
+    m.chat === FAMILY && m.author !== S.me.id && member(m.author) && item("user", "멘션", () => mention(member(m.author).name)),
     m.body && item("copy", "복사", () => navigator.clipboard.writeText(m.body).then(() => toast("복사했어요."))),
     m.author === S.me.id && item("trash", "모두에게서 삭제", () => ask("메시지를 삭제할까요?", "가족 모두의 대화에서 사라지고 되돌릴 수 없어요.", "삭제", async () => {
       const { error } = await sb.from("messages").delete().eq("id", m.id); if (error) return toast("삭제하지 못했어요."); drop(m.id); if (m.path) sb.storage.from("media").remove([m.path]);
@@ -373,7 +392,7 @@ function put(m) { S.msgs.set(m.chat, [...list(m.chat), m]); stick = true; render
 function sendText() {
   const b = $("#msg"), t = b.value.trim(); if (!t) return;
   for (let i = 0; i < t.length; i += 4000) { const m = draft("text", S.chat, { body: t.slice(i, i + 4000), reply_to: i ? null : S.reply?.id || null }); put(m); push(m); }
-  b.value = ""; S.reply = null; replyBar(); grow(); b.focus();
+  b.value = ""; S.reply = null; replyBar(); grow(); menList(); b.focus();
 }
 async function push(m) {
   try {
@@ -402,7 +421,7 @@ async function probe(m) {
   if (m.kind === "image") {
     const img = h("img", { src: m.local }); await img.decode(); const w = img.naturalWidth, hh = img.naturalHeight;
     m.meta = { w, h: hh, thumb: shrink(img, w, hh, 40) };
-    m.blob = m.file.type === "image/gif" ? m.file : await shrink(img, w, hh, 2048, .86);
+    m.blob = m.file.type === "image/gif" ? m.file : await (V.hq ? shrink(img, w, hh, 2048, .86) : shrink(img, w, hh, 1280, .78));
   } else {
     const v = h("video", { src: m.local, muted: true, playsInline: true, preload: "auto" });
     await Promise.race([new Promise((r, j) => { v.onloadeddata = r; v.onerror = j; }), wait(15000).then(() => { throw 0; })]);
@@ -566,7 +585,7 @@ addEventListener("pagehide", () => { if (Call.cur) S.chans.get(Call.cur.chat)?.u
 /* ---------- 알림 ---------- */
 // 알림 설정은 폰마다 따로 저장하고, 서버에도 알려서 꺼 둔 알림은 아예 보내지 않는다
 /* ---------- 화면 설정 (이 폰에만) ---------- */
-const V = Object.assign({ fs: 16, auto: true, color: "#1f7ebd" }, JSON.parse(ls.get("a-view") || "{}"));
+const V = Object.assign({ fs: 16, auto: true, color: "#1f7ebd", play: true, hq: true }, JSON.parse(ls.get("a-view") || "{}"));
 function applyView() { document.documentElement.style.setProperty("--z", V.fs / 16); document.documentElement.style.setProperty("--note", V.color); document.body.classList.toggle("one", !V.auto); }
 function setV(k, v) { V[k] = v; ls.set("a-view", JSON.stringify(V)); applyView(); if (k === "color") AN?.setNotice?.(JSON.stringify({ ...N, color: V.color })); }
 applyView();
@@ -585,7 +604,7 @@ let bannerT;
 function banner(m) { // 앱을 보는 중에 다른 방에서 온 메시지
   if (document.hidden || $(".phone")) return; const a = member(m.author); $(".note")?.remove();
   document.body.append(h("button", { className: "note", role: "status", onclick: () => { $(".note")?.remove(); goChat(m.chat); } }, N.show === "none" ? h("img", { className: "av", src: "icon-192.png", alt: "" }) : avatar(null, a),
-    h("div", {}, h("b", {}, N.show === "none" ? "에이" : m.chat === FAMILY ? "단톡방" : a?.name || ""), h("span", {}, N.show === "none" ? "새 메시지" : (m.chat === FAMILY ? (a?.name || "") + ": " : "") + (N.show === "all" ? summary(m) : "새 메시지")))));
+    h("div", {}, h("b", {}, N.show === "none" ? "에이" : m.chat === FAMILY ? "단톡방" : a?.name || ""), h("span", {}, N.show === "none" ? "새 메시지" : (m.chat === FAMILY ? (a?.name || "") + ": " : "") + (N.show === "all" ? summary(m) : callsMe(m) ? "나를 불렀어요" : "새 메시지")))));
   clearTimeout(bannerT); bannerT = setTimeout(() => $(".note")?.remove(), 4500);
 }
 function goChat(c) { if (S.chat || location.hash) location.replace("#" + c); else location.hash = c; }
@@ -633,14 +652,13 @@ async function settings() {
   let P = h("div", { className: "body" });
   document.body.append(h("div", { className: "ov set" }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }), h("h1", {}, "설정")), P));
   const opt = (t, s, on, r) => h(on ? "button" : "div", { className: "opt", onclick: on }, h("div", { className: "t" }, t, s && h("small", {}, s)), r);
-  const store = h("div", { className: "opt" }, h("div", { className: "t" }, "저장공간", h("small", {}, "확인 중…")));
   P.append(h("h2", {}, "나"), opt("닉네임", S.me.name, () => edit("닉네임 바꾸기", S.me.name, "text", async v => { const { error } = await sb.from("members").update({ name: v.slice(0, 20) }).eq("id", S.me.id); if (error) throw new Error("바꾸지 못했어요."); await sync(); route(); })),
     opt("비밀번호 바꾸기", null, () => edit("새 비밀번호 (4자 이상)", "", "password", async v => { const p = await newPw(S.me.login, v); await fn("setpw", { pw: p }); const { error } = await sb.auth.signInWithPassword({ email: S.me.login + "@a-messenger.invalid", password: p }); if (error) throw new Error("바꿨지만 다시 로그인이 필요해요."); toast("비밀번호를 바꿨어요."); })),
     opt("알림", "푸시 알림, 소리, 진동, 알림 표시", () => { location.hash = "notice"; }),
     opt("화면", "글자크기, 배경화면, 알림 색상", () => { location.hash = "view"; }),
+    opt("미디어", "동영상 자동 재생, 사진 화질, 저장공간", () => { location.hash = "media"; }),
     h("h2", {}, "가족"), ...S.members.map(m => { const o = opt(m.name, m.owner ? "관리자" : null, S.me.owner && m.id !== S.me.id ? () => manage(m) : null); o.prepend(avatar(null, m)); return o; }));
-  P.append(h("h2", {}, "앱"), store, opt("버전", VERSION, async () => { await checkUpdate(); toast(S.upd ? "새 버전이 있어요. 가족 화면에서 업데이트해 주세요." : "최신 버전이에요."); }), h("button", { className: "opt", style: { color: "var(--red)" }, onclick: () => ask("로그아웃할까요?", "이 폰에서는 새 메시지 알림이 오지 않아요.", "로그아웃", logout) }, "로그아웃"));
-  const { data } = await sb.rpc("storage_used"); store.replaceChildren(h("div", { className: "t" }, "저장공간", h("small", {}, data == null ? "확인하지 못했어요." : `1GB 중 ${(data / 1048576).toFixed(0)}MB 사용 · 차면 오래된 동영상부터 지워요`), h("div", { className: "meter" }, h("i", { style: { width: Math.min(100, (data || 0) / 10737418.24) + "%" } }))));
+  P.append(h("h2", {}, "앱"), opt("버전", VERSION, async () => { await checkUpdate(); toast(S.upd ? "새 버전이 있어요. 가족 화면에서 업데이트해 주세요." : "최신 버전이에요."); }), h("button", { className: "opt", style: { color: "var(--red)" }, onclick: () => ask("로그아웃할까요?", "이 폰에서는 새 메시지 알림이 오지 않아요.", "로그아웃", logout) }, "로그아웃"));
 }
 const page = (t, P) => document.body.append(h("div", { className: "ov set" }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }), h("h1", {}, t)), P));
 const line = (t, s, on, off) => h("button", { className: "opt" + (off ? " dimmed" : ""), onclick: on }, h("div", { className: "t" }, t, s && h("small", {}, s)));
@@ -671,6 +689,12 @@ function viewPage() {
     h("div", { className: "t" }, "배경화면", h("div", { className: "sub" }, h("i", { className: "thumb" }), "사진")));
   const dot = h("i", { className: "dot", style: { background: V.color } }), col = h("button", { className: "opt", onclick: () => sheet(h("h2", {}, "알림 색상"), h("div", { className: "pal" }, ...["#1f7ebd", "#e0559b", "#d9434a", "#d0661a", "#2f8f55", "#17868f", "#7a5fd0", "#5d6b78"].map((c, i) => h("button", { style: { background: c }, "aria-label": ["하늘", "핑크", "빨강", "주황", "초록", "청록", "보라", "회색"][i], onclick: () => { $(".sheetbg").remove(); setV("color", c); dot.style.background = c; } }, V.color === c ? icon("one") : "")))) }, h("div", { className: "t" }, "알림 색상", h("div", { className: "sub" }, dot)));
   page("화면", P); P.append(fs, bg, sw("화면 배치 자동 맞춤", "화면이 넓으면 가족 목록과 채팅창을 나란히 보여 줘요", V.auto, v => setV("auto", v)), col, sw("눈 오는 효과", null, Snow.on(), v => Snow.set(v)));
+}
+async function mediaPage() {
+  const P = h("div", { className: "body lined" }), sw = (k, t, s) => h("label", { className: "opt" }, h("div", { className: "t" }, t, h("small", {}, s)), h("input", { type: "checkbox", className: "sw", role: "switch", checked: V[k], onchange: e => setV(k, e.target.checked) }));
+  const store = h("div", { className: "opt" }, h("div", { className: "t" }, "저장공간", h("small", {}, "확인 중…")));
+  page("미디어", P); P.append(sw("play", "내부 플레이어로 자동 재생", "채팅창에서 동영상이 소리 없이 바로 재생돼요. 누르면 크게, 소리와 함께 나와요"), sw("hq", "사진 고화질로 보내기", "끄면 용량을 줄여서 보내요"), store);
+  const { data } = await sb.rpc("storage_used"); store.replaceChildren(h("div", { className: "t" }, "저장공간", h("small", {}, data == null ? "확인하지 못했어요." : `1GB 중 ${(data / 1048576).toFixed(0)}MB 사용 · 차면 오래된 동영상부터 지워요`), h("div", { className: "meter" }, h("i", { style: { width: Math.min(100, (data || 0) / 10737418.24) + "%" } }))));
 }
 function edit(t, v, type, save) { const i = h("input", { className: "in", type, value: v, id: "edit" }), go = async () => { if (!i.value.trim()) return; try { await save(i.value.trim()); $(".sheetbg")?.remove(); } catch (e) { toast(e.message); } }; sheet(h("h2", {}, t), i, h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn", onclick: go }, "저장"))); i.onkeydown = e => e.key === "Enter" && go(); i.focus(); }
 async function newPw(login, v) { if (v.length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요."); return Crypt.password(login, v); }

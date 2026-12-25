@@ -1,8 +1,11 @@
 // 수정해서 올릴 때마다 이 버전과 version.json 을 같이 올리면, 가족 폰에 업데이트 버튼이 뜹니다.
 importScripts("crypt.js");
-const VERSION = "1.0";
+const VERSION = "1.1";
 const SHELL = "a-shell-" + VERSION;
 const FILES = ["./", "app.js", "crypt.js", "style.css", "config.js", "supabase.js", "manifest.webmanifest", "icon-192.png"];
+// 아직 서버 주소가 없던 화면은 버튼을 누를 수 없으니 저절로 새 버전으로 바꾼다
+let auto = false;
+async function wasWaiting() { for (const k of await caches.keys()) if (k.startsWith("a-shell-") && k !== SHELL) { const r = await (await caches.open(k)).match(new URL("config.js", self.registration.scope).href); if (r && /url:\s*""/.test(await r.text())) return true; } return false; }
 self.addEventListener("install", e => e.waitUntil((async () => {
   const c = await caches.open(SHELL);
   await Promise.all(FILES.map(async f => {
@@ -10,10 +13,12 @@ self.addEventListener("install", e => e.waitUntil((async () => {
     if (!r.ok) throw new Error(f);
     await c.put(new URL(f, self.registration.scope).href, r);
   }));
+  if (await wasWaiting()) { auto = true; self.skipWaiting(); }
 })()));
 self.addEventListener("activate", e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith("a-shell-") && k !== SHELL) await caches.delete(k);
   await self.clients.claim();
+  if (auto) for (const w of await self.clients.matchAll({ type: "window" })) w.navigate(w.url).catch(() => {});
 })()));
 self.addEventListener("message", e => {
   if (e.data === "update") self.skipWaiting();

@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.0";
+const VERSION = "1.1";
 const COLORS = ["#b8687f", "#7f8f6a", "#8a75a8", "#c08a5e", "#5f8a9a", "#a86a94"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -694,7 +694,7 @@ async function setupSW() {
   try { reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }); } catch { return; }
   mark(); reg.addEventListener("updatefound", () => { const w = reg.installing; w?.addEventListener("statechange", mark); });
   navigator.serviceWorker.addEventListener("message", e => { const d = e.data; if (!d || !S.me) return;
-    if (d.decline) return Call.decline(); if (d.open) goChat(d.open); if (d.answer) { if (Call.ringing?.chat === d.open || Call.active(d.open)) Call.join(d.open); else Call.auto = { c: d.open, t: Date.now() }; } }); setInterval(checkUpdate, 5 * 60000);
+    if (d.decline) return Call.decline(); if (d.open) goChat(d.open); if (d.answer) { if (Call.ringing?.chat === d.open || Call.active(d.open)) Call.join(d.open); else Call.auto = { c: d.open, t: Date.now() }; } }); setInterval(checkUpdate, cfg.url ? 5 * 60000 : 20000);
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (S.me) { syncSoon(); markRead(); } checkUpdate(); if (Call.cur) navigator.wakeLock?.request("screen").then(w => Call.wl = w).catch(() => { }); });
 addEventListener("online", syncSoon);
@@ -703,7 +703,7 @@ addEventListener("online", syncSoon);
 if (AN && cfg.fb) AN.firebase(JSON.stringify(cfg.fb));
 Snow.start(); setupSW();
 if (ANDROID_WEB) installScreen();
-else if (!cfg.url || !cfg.key) $("#app").replaceChildren(h("div", { className: "empty" }, "곧 시작할 수 있어요. 준비가 끝나면 자동으로 열려요."));
+else if (!cfg.url || !cfg.key) $("#app").replaceChildren(h("div", { className: "empty" }, "서버 연결을 기다리고 있어요. 연결되면 저절로 열려요."));
 else {
   sb = supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "a-auth" } });
   sb.auth.onAuthStateChange(e => { if (e === "SIGNED_OUT" && S.me) location.reload(); });

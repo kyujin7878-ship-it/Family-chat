@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.35";
+const VERSION = "1.36";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -632,6 +632,7 @@ function applyView() { document.documentElement.style.setProperty("--z", V.fs / 
 function setV(k, v) { V[k] = v; ls.set("a-view", JSON.stringify(V)); applyView(); if (k === "color") AN?.setNotice?.(JSON.stringify({ ...N, color: V.color })); }
 applyView();
 const N = Object.assign({ dm: true, group: true, call: true, preview: true, sound: true, vib: true, popup: true, show: "all", mute: {} }, JSON.parse(ls.get("a-notice") || "{}"));
+N.dm = N.group = N.call = true; // 종류별 스위치는 없앴다. 방마다 끄는 것은 종 버튼에서
 if (!N.preview && N.show === "all") N.show = "name"; // 예전 ‘내용 미리보기’ 설정을 이어받는다
 const SHOW = { all: "이름 + 메시지", name: "이름만", none: "내용 숨기기" }, POP = { true: "항상 받기", false: "받지 않기" };
 AN?.setNotice?.(JSON.stringify({ ...N, color: V.color }));
@@ -708,8 +709,7 @@ function noticePage() {
   page("알림", P);
   P.append(row("푸시 알림", wait ? "아직 준비 중이라 지금은 앱을 켜 둘 때만 알려 줘요" : "앱을 닫아 두어도 알려 줘요", on, async v => { if (v) await notifySetup(true); else { await pushOff(); ls.set("a-push", "off"); } route(); }),
     sw("sound", "소리"), pick("msg", "알림음"), sw("vib", "진동"), line("알림 표시", POP[N.popup] + " · " + SHOW[N.show], () => { location.hash = "notice-show"; }),
-    h("h2", {}, "전화"), pick("call", "전화 벨소리"), AN?.needFullScreen() ? line("전체 화면으로 울리기", "꺼져 있어요. 누르면 켜요.", () => AN.askFullScreen()) : "",
-    h("h2", {}, "알림 받을 것"), sw("dm", "1:1 대화"), sw("group", "단톡방"), sw("call", "음성통화"));
+    h("h2", {}, "전화"), pick("call", "전화 벨소리"), AN?.needFullScreen() ? line("전체 화면으로 울리기", "꺼져 있어요. 누르면 켜요.", () => AN.askFullScreen()) : "");
 }
 function showPage() { // 알림 표시: 팝업과 내용
   const P = h("div", { className: "body lined" }), choose = (t, k, o) => sheet(h("h2", {}, t), ...o.map(([v, s]) => h("button", { className: "it", role: "radio", ariaChecked: String(N[k] === v), onclick: () => { $(".sheetbg").remove(); setN(k, v); route(); } }, h("i", { className: "rd" + (N[k] === v ? " on" : "") }), s)));

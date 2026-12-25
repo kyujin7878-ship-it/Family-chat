@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.5";
+const VERSION = "1.6";
 const COLORS = ["#b8687f", "#7f8f6a", "#8a75a8", "#c08a5e", "#5f8a9a", "#a86a94"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -220,7 +220,7 @@ function familyList(L) {
   // 늘 아빠·엄마·오빠·동생 순서로. 아직 안 들어온 가족도 자리를 보여 준다
   const all = cfg.family.map((name, i) => S.members.find(m => m.login === loginId(i)) || { id: "", name, login: loginId(i) });
   const wait = m => h("div", { className: "row fam wait" }, avatar(null, m), h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, "아직 안 들어왔어요")));
-  L.replaceChildren(...all.map(m => m.id ? row(m) : wait(m)), h("div", { className: "sec" }, "단체"), h("button", { className: "row fam", onclick: () => open1(FAMILY) }, avatar(FAMILY), h("div", { className: "mid" }, h("b", {}, "우리 가족"), h("p", {}, S.members.length + "명"))));
+  L.replaceChildren(...all.map(m => m.id ? row(m) : wait(m)), h("button", { className: "row fam", onclick: () => open1(FAMILY) }, avatar(FAMILY), h("div", { className: "mid" }, h("b", {}, "우리 가족"), h("p", {}, S.members.length + "명"))));
 }
 function renderList() {
   const L = $(".list"); if (!L || !S.me) return;

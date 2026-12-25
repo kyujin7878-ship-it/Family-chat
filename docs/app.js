@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.41";
+const VERSION = "1.42";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -56,7 +56,7 @@ function avatar(chat, m) {
   if (chat === FAMILY) return h("div", { className: "av four" }, ...S.members.slice(0, 4).map(x => h("i", { style: { background: color(x) } }, x.name.slice(0, 1))));
   return h("div", { className: "av", style: { background: color(m) } }, (m?.name || "?").trim().slice(0, 1));
 }
-const online = uid => (S.pres.get(FAMILY) || []).some(p => p.uid === uid);
+const online = uid => !!member(uid)?.active; // 접속 중 = 로그인한 상태. 앱을 꺼도 로그아웃하기 전까지는 접속 중이다
 
 async function fn(action, body = {}) {
   const { data, error } = await sb.functions.invoke("a", { body: { action, ...body } });
@@ -128,6 +128,7 @@ async function enter() {
   if (!S.me) { // 정말 내보내진 것인지 서버에 확인한 뒤에만 로그아웃한다
     const gone = await fn("vapid").then(() => false, x => /가족만/.test(x.message)); if (!gone) return retryLater();
     keep(null); await sb.auth.signOut({ scope: "local" }); return loginScreen("가족 명단에 없는 아이디예요."); }
+  if (S.me.active === false) { S.me.active = true; sb.from("members").update({ active: true }).eq("id", S.me.id).then(() => { }); }
   $(".login")?.remove(); $("#app").style.display = "";
   AN?.setKey(Crypt.text());
   shell(); await sync(); listen(); route(); notifySetup(false); announce(); Bg.load();
@@ -281,7 +282,7 @@ const bottom = () => { const w = $(".wall"); if (w) w.scrollTop = w.scrollHeight
 new ResizeObserver(() => { if (stick) bottom(); }).observe(document.body);
 function headSub() {
   const e = $("#sub"), c = S.chat; if (!e || !c) return;
-  const n = new Set((S.pres.get(FAMILY) || []).map(p => p.uid)).size;
+  const n = S.members.filter(m => m.active).length;
   e.textContent = typingText(c) || (c === FAMILY ? (n > 1 ? `${n}명 접속 중` : "") : online(other(c)?.id) ? "접속 중" : "오프라인");
   $(".join").hidden = !Call.active(c) || Call.cur?.chat === c;
 }
@@ -719,6 +720,9 @@ function noticePage() {
   page("알림", P);
   P.append(row("푸시 알림", on ? "" : "꺼져 있어서 메시지 알림이 하나도 안 와요", on, async v => { if (v) await notifySetup(true); else { ls.set("a-push", "off"); await pushOff(); } route(); }),
     bg,
+    bgOn && !wait ? line("알림 시험", "누르고 앱을 끄면 8초 뒤에 알림이 와요", async () => {
+      try { await notifySetup(false); const { data, error } = await sb.functions.invoke("pushtest", { body: {} }); if (error || data.error) throw 0; toast(data.phones ? "8초 뒤에 알림이 와요. 지금 앱을 꺼 보세요." : "이 폰이 아직 알림에 등록되지 않았어요. 앱을 껐다 켠 뒤 다시 해 주세요."); } catch { toast("시험하지 못했어요. 인터넷을 확인해 주세요."); }
+    }) : "",
     sw("sound", "소리"), pick("msg", "알림음"), sw("vib", "진동"), line("알림 표시", POP[N.popup] + " · " + SHOW[N.show], () => { location.hash = "notice-show"; }),
     h("h2", {}, "전화"), pick("call", "전화 벨소리"), AN?.needFullScreen() ? line("전체 화면으로 울리기", "꺼져 있어요. 누르면 켜요.", () => AN.askFullScreen()) : "");
 }
@@ -747,7 +751,7 @@ async function mediaPage() {
 function edit(t, v, type, save) { const i = h("input", { className: "in", type, value: v, id: "edit" }), go = async () => { if (!i.value.trim()) return; try { await save(i.value.trim()); $(".sheetbg")?.remove(); } catch (e) { toast(e.message); } }; sheet(h("h2", {}, t), i, h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn", onclick: go }, "저장"))); i.onkeydown = e => e.key === "Enter" && go(); i.focus(); }
 async function newPw(login, v) { if (v.length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요."); return Crypt.password(login, v); }
 function manage(m) { sheet(h("h2", {}, m.name), item("gear", "비밀번호를 0000으로 되돌리기", async () => { try { await fn("resetpw", { uid: m.id, pw: await Crypt.password(m.login, FIRST) }); toast(m.name + "님의 비밀번호가 0000이 됐어요."); } catch (e) { toast(e.message); } }), item("trash", "내보내기", () => ask(m.name + "님을 내보낼까요?", "더는 로그인할 수 없어요. 보낸 메시지는 남아요.", "내보내기", async () => { try { await fn("remove", { uid: m.id }); await sync(); route(); } catch (e) { toast(e.message); } }), true)); }
-async function logout() { keep(null); await Call.leave(); await pushOff().catch(() => { }); await sb.auth.signOut({ scope: "local" }); try { await caches.delete("a-media"); } catch { } ls.set("a-bg", null); ls.set("a-bgk", null); history.replaceState(null, "", "./"); location.reload(); }
+async function logout() { keep(null); await Call.leave(); await pushOff().catch(() => { }); try { await sb.from("members").update({ active: false }).eq("id", S.me.id); } catch { } await sb.auth.signOut({ scope: "local" }); try { await caches.delete("a-media"); } catch { } ls.set("a-bg", null); ls.set("a-bgk", null); history.replaceState(null, "", "./"); location.reload(); }
 
 /* ---------- 가족 배경 사진 ---------- */
 const Bg = { // 암호화해서 비공개 저장소에 둔다. 공개된 앱 파일에는 넣지 않는다

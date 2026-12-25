@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.34";
+const VERSION = "1.35";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -656,7 +656,8 @@ const allowed = () => AN ? AN.notifyOn() : canPush() && Notification.permission 
 window.onFcmToken = () => S.me && notifySetup(false); window.onNative = () => { tip(); if (S.me) notifySetup(false); if (/^#notice/.test(location.hash)) route(); };
 async function nativeSetup(askUser) {
   if (askUser) { ls.set("a-push", "on"); if (!AN.notifyOn()) return AN.askNotify(); }
-  if (!AN.notifyOn() || ls.get("a-push") === "off") return; const t = AN.token(); if (!t) return;
+  // 처음에는 휴대폰의 알림 설정을 그대로 따른다. 허용 여부를 아직 안 정한 폰에는 휴대폰의 허용 창을 한 번만 띄운다
+  if (ls.get("a-push") === "off") return; if (!AN.notifyOn()) { if (!ls.get("a-asked")) { ls.set("a-asked", "1"); AN.askNotify(); } return; } ls.set("a-asked", "1"); const t = AN.token(); if (!t) return;
   try { await fn("subscribe", { sub: { fcm: t, endpoint: "fcm:" + t }, prefs: N }); ls.set("a-push", "on"); } catch { if (askUser) toast("알림을 켜지 못했어요."); }
 }
 async function notifySetup(askUser) {
@@ -678,14 +679,9 @@ addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEv = e
 addEventListener("appinstalled", () => { installEv = null; tip(); });
 function tip() {
   const T = $(".tip"); if (!T) return; const show = (t, b, on) => { T.hidden = false; T.replaceChildren(h("span", {}, t), b && h("button", { className: "btn", onclick: on }, b)); };
-  if (AN) {
-    if (!AN.notifyOn() && ls.get("a-push") !== "off") return show("새 메시지와 전화를 알려 드릴게요.", "알림 켜기", () => notifySetup(true));
-    if (AN.needFullScreen()) return show("전화가 오면 화면 전체로 울리게 할게요.", "켜기", () => AN.askFullScreen());
-    T.hidden = true; return;
-  }
+  if (AN) { T.hidden = true; return; } // 알림은 더보기 → 알림에서 켠다
   if (installEv && !installed()) return show("홈 화면에 에이를 추가하세요.", "앱 추가", async () => { const e = installEv; installEv = null; await e.prompt(); await e.userChoice; tip(); });
   if (/iPhone|iPad/.test(navigator.userAgent) && !installed()) return show("아래 공유 버튼을 누르고 ‘홈 화면에 추가’를 골라 주세요. 그다음 홈 화면의 에이를 여세요.");
-  if (canPush() && Notification.permission === "default") return show("새 메시지와 전화를 알려 드릴게요.", "알림 켜기", async () => { await notifySetup(true); tip(); });
   T.hidden = true;
 }
 
@@ -705,14 +701,14 @@ async function settings() {
 const page = (t, P) => document.body.append(h("div", { className: "ov set" }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }), h("h1", {}, t)), P));
 const line = (t, s, on, off) => h("button", { className: "opt" + (off ? " dimmed" : ""), onclick: on }, h("div", { className: "t" }, t, s && h("small", {}, s)));
 function noticePage() {
-  const P = h("div", { className: "body" }), on = allowed() && ls.get("a-push") === "on", wait = AN && !cfg.fb;
+  const P = h("div", { className: "body" }), on = allowed() && (AN ? ls.get("a-push") !== "off" : ls.get("a-push") === "on"), wait = AN && !cfg.fb;
   const row = (t, s, v, go) => { const i = h("input", { type: "checkbox", className: "sw", role: "switch", checked: v, onchange: () => go(i.checked) }); return h("label", { className: "opt" }, h("div", { className: "t" }, t, s && h("small", {}, s)), i); };
   const sw = (k, t, s) => row(t, s, N[k], v => { setN(k, v); if (k === "sound") route(); if (k === "vib" && v) navigator.vibrate?.(120); });
   const pick = (k, t) => line(t, AN?.soundName ? AN.soundName(k) : AN ? "휴대폰 기본" : "기본 알림음", () => !AN ? toast("휴대폰 앱에서 고를 수 있어요.") : AN.pickSound ? AN.pickSound(k) : sheet(h("h2", {}, t + " 바꾸기"), h("p", {}, "새 앱에서는 여기에서 휴대폰 소리를 바로 고를 수 있어요. 새 앱을 받은 뒤 지금 앱을 지우고 설치해 주세요."), h("div", { className: "acts" }, h("button", { className: "btn", onclick: () => AN.openApk() }, "새 앱 받기"))), !N.sound);
   page("알림", P);
   P.append(row("푸시 알림", wait ? "아직 준비 중이라 지금은 앱을 켜 둘 때만 알려 줘요" : "앱을 닫아 두어도 알려 줘요", on, async v => { if (v) await notifySetup(true); else { await pushOff(); ls.set("a-push", "off"); } route(); }),
     sw("sound", "소리"), pick("msg", "알림음"), sw("vib", "진동"), line("알림 표시", POP[N.popup] + " · " + SHOW[N.show], () => { location.hash = "notice-show"; }),
-    h("h2", {}, "전화"), pick("call", "전화 벨소리"),
+    h("h2", {}, "전화"), pick("call", "전화 벨소리"), AN?.needFullScreen() ? line("전체 화면으로 울리기", "꺼져 있어요. 누르면 켜요.", () => AN.askFullScreen()) : "",
     h("h2", {}, "알림 받을 것"), sw("dm", "1:1 대화"), sw("group", "단톡방"), sw("call", "음성통화"));
 }
 function showPage() { // 알림 표시: 팝업과 내용

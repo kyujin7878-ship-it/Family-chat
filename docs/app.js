@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.6";
+const VERSION = "1.7";
 const COLORS = ["#b8687f", "#7f8f6a", "#8a75a8", "#c08a5e", "#5f8a9a", "#a86a94"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -235,7 +235,7 @@ function renderList() {
     return h("button", { className: "row" + (c === S.chat ? " sel" : ""), onclick: () => open1(c) }, av,
       h("div", { className: "mid" }, h("div", { className: "l1" }, h("b", {}, title(c), c === FAMILY && h("i", { className: "cnt" }, String(S.members.length)), muted(c) && h("span", { className: "mu", title: "알림 꺼짐" }, icon("mute"))), m && h("time", {}, dayKey(m.created_at) === dayKey(new Date()) ? hm(m.created_at) : new Date(m.created_at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" }))),
         h("div", { className: "l2" }, h("p", { style: ty || live ? { color: "var(--link)" } : {} }, text), n > 0 && h("span", { className: "badge" + (muted(c) ? " off" : "") }, n > 99 ? "99+" : String(n)))));
-  }), S.members.length < 2 ? h("p", { className: "empty" }, "다른 가족이 들어오면 여기에 보여요.") : "");
+  }));
 }
 
 /* ---------- 대화방 ---------- */

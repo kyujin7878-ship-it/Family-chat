@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.28";
+const VERSION = "1.29";
 const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -301,7 +301,7 @@ function callMenu() { // 나를 뺀 가족에게 한 명씩, 또는 모두에게
   const row = (av, name, s, go, off) => h("button", { className: "it cl" + (off ? " off" : ""), onclick: () => { if (off) return toast(name === "전체 통화" ? "아직 들어온 가족이 없어요." : name + "님은 아직 앱에 안 들어왔어요."); $(".sheetbg")?.remove(); go(); } }, av, h("div", { className: "t" }, name, s && h("small", {}, s)), h("span", { className: "cg" }, icon("phone")));
   const who = cfg.family.map((name, i) => S.members.find(m => m.login === loginId(i)) || { id: "", name, login: loginId(i) }).filter(m => m.id !== S.me.id);
   sheet(h("h2", {}, "음성통화"), ...who.map(m => { const a = avatar(null, m), on = m.id && online(m.id); a.classList.add("lamp", on ? "on" : "off"); return row(a, m.name, on ? "접속 중" : "", () => { open1(dm(m.id)); Call.start(dm(m.id)); }, !m.id); }),
-    row(avatar(FAMILY), "전체 통화", who.map(m => m.name).join(", "), () => Call.start(FAMILY), S.members.length < 2));
+    row(null, "전체 통화", who.map(m => m.name).join(", "), () => Call.start(FAMILY), S.members.length < 2));
 }
 function menList() { // 단톡방에서 @ 를 치면 가족 이름을 보여 준다
   const L = $(".mens"), b = $("#msg"); if (!L || !b) return; const q = S.chat === FAMILY && /(?:^|\s)@([^\s@]*)$/.exec(b.value.slice(0, b.selectionStart));

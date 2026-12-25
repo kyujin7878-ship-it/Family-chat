@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.2";
+const VERSION = "1.3";
 const COLORS = ["#b8687f", "#7f8f6a", "#8a75a8", "#c08a5e", "#5f8a9a", "#a86a94"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -63,29 +63,26 @@ async function fn(action, body = {}) {
 }
 
 /* ---------- 로그인 ---------- */
-const FIRST = "0000"; // 처음 비밀번호는 모두 같다. 실제 보호는 초대 링크에 든 열쇠가 한다
-let invite = null; const readInvite = t => { const m = String(t).match(/#?join-([A-Za-z0-9]+)(?:\.([\w-]{43}))?\s*$/); return m && { code: m[1], key: m[2] }; };
+const FIRST = "0000"; // 처음 비밀번호는 모두 같다. 시험 단계라 닉네임과 0000 만으로 들어온다 (config.js 의 test)
 const loginId = i => "family" + (+i + 1); // 화면에는 닉네임만 보인다
 const ANDROID_WEB = !AN && /Android/.test(navigator.userAgent);
 function installScreen() { // 안드로이드 브라우저에서 열면 앱부터 받게 한다
-  const v = invite || readInvite(location.hash), here = location.href.split("#")[0], full = here + (v ? "#join-" + v.code + (v.key ? "." + v.key : "") : "");
+  const full = location.href.split("#")[0];
   const out = "kakaotalk://web/openExternal?url=" + encodeURIComponent(full), kakao = /KAKAOTALK/i.test(navigator.userAgent);
   $(".login")?.remove(); $("#app").style.display = "none";
   document.body.append(h("div", { className: "login" }, h("form", { onsubmit: e => e.preventDefault() }, h("img", { src: "icon-192.png", alt: "" }), h("h1", {}, "에이"),
     ...(kakao ? [h("p", { className: "step" }, "설치하려면 브라우저로 열어 주세요."), h("a", { className: "btn", href: out }, "브라우저로 열기")] : [
       h("p", { className: "step" }, "1. 앱을 받아 설치하세요."), h("a", { className: "btn", href: "A.apk", download: "A.apk" }, "앱 받기"),
       h("p", { className: "hint" }, "‘출처를 알 수 없는 앱’ 안내가 나오면 설정에서 허용을 켜고 돌아오세요."),
-      v ? h("p", { className: "step" }, "2. 설치가 끝나면 여기로 돌아와 누르세요.") : h("p", { className: "step" }, "2. 설치가 끝나면 홈 화면에서 에이를 여세요."),
-      v && h("a", { className: "btn", href: "amessenger://join/" + v.code + (v.key ? "." + v.key : "") }, "앱에서 시작하기")]))));
+      h("p", { className: "step" }, "2. 설치가 끝나면 홈 화면에서 에이를 여세요.")]))));
   if (kakao) setTimeout(() => { location.href = out; }, 400);
 }
 function loginScreen(err) { // 가입과 로그인을 한 화면에서. 처음이면 자동으로 가입된다
-  const now = readInvite(location.hash); if (now) { invite = now; history.replaceState(null, "", "./"); }
-  if (invite?.key) Crypt.useText(invite.key);
-  const saved = ls.get("a-login"), names = JSON.parse(ls.get("a-names") || "{}"), needLink = !invite && !Crypt.has();
+  if (/^#join-/.test(location.hash)) history.replaceState(null, "", "./"); // 예전 초대 링크
+  Crypt.useText(cfg.test.key);
+  const saved = ls.get("a-login"), names = JSON.parse(ls.get("a-names") || "{}");
   const f = h("form", { onsubmit: submit },
     h("img", { src: "icon-192.png", alt: "" }), h("h1", {}, "에이"),
-    needLink && h("input", { className: "in", name: "link", placeholder: "초대 링크 붙여넣기", required: true, autocomplete: "off", autocapitalize: "none" }),
     h("select", { className: "in", name: "who", required: true, "aria-label": "닉네임 선택" },
       h("option", { value: "", disabled: true, selected: saved == null }, "닉네임 선택"), ...cfg.family.map((n, i) => h("option", { value: String(i), selected: saved === String(i) }, names[loginId(i)] || n))),
     h("input", { className: "in", name: "pw", type: "password", placeholder: "비밀번호", required: true, autocomplete: "current-password" }),
@@ -97,16 +94,13 @@ function loginScreen(err) { // 가입과 로그인을 한 화면에서. 처음�
     e.preventDefault(); const v = Object.fromEntries(new FormData(f)), E = f.querySelector(".err"), login = loginId(v.who); E.textContent = ""; f.go.disabled = true;
     const signIn = async pw => { const { error } = await sb.auth.signInWithPassword({ email: login + "@a-messenger.invalid", password: pw }); if (error && !/invalid/i.test(error.message)) throw new Error("연결하지 못했어요. 인터넷을 확인해 주세요."); return !error; };
     try {
-      if (v.link) { const x = readInvite(v.link) || (/^[A-Za-z0-9]{10}$/.test(v.link.trim()) ? { code: v.link.trim() } : null); if (!x) throw new Error("초대 링크 전체를 붙여넣어 주세요."); if (x.key) Crypt.useText(x.key); invite = x; }
-      if (!Crypt.has()) Crypt.newKey();
       const auth = await Crypt.password(login, v.pw);
       if (!await signIn(auth)) {
-        if (!invite) throw new Error("비밀번호가 맞지 않아요.");
         if (v.pw !== FIRST) throw new Error("비밀번호가 맞지 않아요. 처음이면 0000이에요.");
-        try { await fn("signup", { code: invite.code, name: cfg.family[v.who], login, pw: auth, check: await Crypt.check() }); } catch (x) { throw x.message === "taken" ? new Error("비밀번호나 초대 링크가 맞지 않아요.") : x; }
+        try { await fn("signup", { code: cfg.test.code, name: cfg.family[v.who], login, pw: auth, check: await Crypt.check() }); } catch (x) { throw x.message === "taken" ? new Error("비밀번호가 맞지 않아요.") : x; }
         if (!await signIn(auth)) throw new Error("다시 시도해 주세요.");
       }
-      invite = null; await Crypt.save(); ls.set("a-login", v.who);
+      await Crypt.save(); ls.set("a-login", v.who);
       await enter();
     } catch (x) { E.textContent = x.message; f.go.disabled = false; }
   }
@@ -240,7 +234,7 @@ function renderList() {
     return h("button", { className: "row" + (c === S.chat ? " sel" : ""), onclick: () => open1(c) }, av,
       h("div", { className: "mid" }, h("div", { className: "l1" }, h("b", {}, title(c), c === FAMILY && h("i", { className: "cnt" }, String(S.members.length)), muted(c) && h("span", { className: "mu", title: "알림 꺼짐" }, icon("mute"))), m && h("time", {}, dayKey(m.created_at) === dayKey(new Date()) ? hm(m.created_at) : new Date(m.created_at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" }))),
         h("div", { className: "l2" }, h("p", { style: ty || live ? { color: "var(--link)" } : {} }, text), n > 0 && h("span", { className: "badge" + (muted(c) ? " off" : "") }, n > 99 ? "99+" : String(n)))));
-  }), S.members.length < 2 ? h("p", { className: "empty" }, "설정에서 가족을 초대해 주세요.") : "");
+  }), S.members.length < 2 ? h("p", { className: "empty" }, "다른 가족이 들어오면 여기에 보여요.") : "");
 }
 
 /* ---------- 대화방 ---------- */
@@ -640,7 +634,6 @@ async function settings() {
     opt("비밀번호 바꾸기", null, () => edit("새 비밀번호 (4자 이상)", "", "password", async v => { const p = await newPw(S.me.login, v); await fn("setpw", { pw: p }); const { error } = await sb.auth.signInWithPassword({ email: S.me.login + "@a-messenger.invalid", password: p }); if (error) throw new Error("바꿨지만 다시 로그인이 필요해요."); toast("비밀번호를 바꿨어요."); })),
     opt("알림과 소리", on ? "켜짐" : "꺼짐", () => { location.hash = "notice"; }),
     h("h2", {}, "가족"), ...S.members.map(m => { const o = opt(m.name, m.owner ? "관리자" : null, S.me.owner && m.id !== S.me.id ? () => manage(m) : null); o.prepend(avatar(null, m)); return o; }));
-  if (S.me.owner) P.append(opt("가족 초대", "링크에 암호 열쇠가 들어 있어요. 가족에게만 보내 주세요.", async () => { try { const { code } = await fn("invite"), url = location.href.split("#")[0] + "#join-" + code + "." + Crypt.text(); if (AN) AN.share(url); else if (navigator.share && matchMedia("(pointer:coarse)").matches) await navigator.share({ title: "에이", text: "우리 가족 메신저 에이", url }); else { await navigator.clipboard.writeText(url); toast("초대 링크를 복사했어요."); } } catch (e) { if (e.name !== "AbortError") toast(e.message); } }));
   P.append(h("h2", {}, "앱"), h("label", { className: "opt" }, h("div", { className: "t" }, "눈 오는 효과"), h("input", { type: "checkbox", className: "sw", role: "switch", checked: Snow.on(), onchange: e => Snow.set(e.target.checked) })), store, opt("버전", VERSION, async () => { await checkUpdate(); if (!S.upd) toast("최신 버전이에요."); }), h("button", { className: "opt", style: { color: "var(--red)" }, onclick: () => ask("로그아웃할까요?", "이 폰에서는 새 메시지 알림이 오지 않아요.", "로그아웃", logout) }, "로그아웃"));
   const { data } = await sb.rpc("storage_used"); store.replaceChildren(h("div", { className: "t" }, "저장공간", h("small", {}, data == null ? "확인하지 못했어요." : `1GB 중 ${(data / 1048576).toFixed(0)}MB 사용`), h("div", { className: "meter" }, h("i", { style: { width: Math.min(100, (data || 0) / 10737418.24) + "%" } }))));
 }

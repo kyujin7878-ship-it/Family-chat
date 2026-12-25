@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.11";
+const VERSION = "1.12";
 const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -356,7 +356,7 @@ function viewer(m) {
   const L = h("div", {}, "불러오는 중…"); c.append(L); mediaUrl(m).then(u => { L.remove();
     if (m.kind === "image") c.append(h("img", { src: u, alt: "", ondblclick: () => c.classList.toggle("z") }));
     else c.append(h("video", { src: u, controls: true, autoplay: true, playsInline: true, onerror: () => toast("이 폰에서 재생되지 않는 동영상이에요. 저장해서 봐 주세요.") }));
-  }).catch(() => toast("불러오지 못했어요. 인터넷 연결을 확인해 주세요."));
+  }).catch(e => { if (m.kind === "video" && /not.?found/i.test(e?.message || "")) L.textContent = "저장공간을 비우느라 지워진 동영상이에요."; else toast("불러오지 못했어요. 인터넷 연결을 확인해 주세요."); });
 }
 
 /* ---------- 메뉴 ---------- */
@@ -385,10 +385,11 @@ function sendText() {
 async function push(m) {
   try {
     if (m.file) await uploadMedia(m);
-    const { data, error } = await sb.from("messages").insert({ id: m.id, chat: m.chat, kind: "text", body: await Crypt.sealJson(m.chat, { k: m.kind, b: m.body, m: m.meta }, aad(m)), path: m.path, reply_to: m.reply_to }).select().single();
+    const { data, error } = await sb.from("messages").insert({ id: m.id, chat: m.chat, kind: m.kind === "video" ? "video" : "text", body: await Crypt.sealJson(m.chat, { k: m.kind, b: m.body, m: m.meta }, aad(m)), path: m.path, reply_to: m.reply_to }).select().single();
     if (error && error.code !== "23505") throw error;
     if (data) merge(m.chat, await dec([data])); else syncSoon();
     fn("push", { id: m.id }).catch(() => { });
+    if (m.file) sb.functions.invoke("clean", { body: {} }).catch(() => { }); // 저장공간이 차면 오래된 동영상부터 비운다
   } catch (e) { m.state = "fail"; if (e.user) toast(e.message); }
   renderMsgs(); renderList();
 }
@@ -638,7 +639,7 @@ async function settings() {
     h("h2", {}, "가족"), ...S.members.map(m => { const o = opt(m.name, m.owner ? "관리자" : null, S.me.owner && m.id !== S.me.id ? () => manage(m) : null); o.prepend(avatar(null, m)); return o; }));
   if (S.me.owner) P.append(opt("배경 사진", "가족 모두의 화면이 함께 바뀌어요.", () => sheet(h("h2", {}, "배경 사진"), item("image", "사진 고르기", () => { const f = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { f.remove(); if (f.files[0]) Bg.set(f.files[0]); } }); document.body.append(f); f.click(); }), document.body.classList.contains("photo") && item("trash", "배경 없애기", () => Bg.clear(), true))));
   P.append(h("h2", {}, "앱"), h("label", { className: "opt" }, h("div", { className: "t" }, "눈 오는 효과"), h("input", { type: "checkbox", className: "sw", role: "switch", checked: Snow.on(), onchange: e => Snow.set(e.target.checked) })), store, opt("버전", VERSION, async () => { await checkUpdate(); if (!S.upd) toast("최신 버전이에요."); }), h("button", { className: "opt", style: { color: "var(--red)" }, onclick: () => ask("로그아웃할까요?", "이 폰에서는 새 메시지 알림이 오지 않아요.", "로그아웃", logout) }, "로그아웃"));
-  const { data } = await sb.rpc("storage_used"); store.replaceChildren(h("div", { className: "t" }, "저장공간", h("small", {}, data == null ? "확인하지 못했어요." : `1GB 중 ${(data / 1048576).toFixed(0)}MB 사용`), h("div", { className: "meter" }, h("i", { style: { width: Math.min(100, (data || 0) / 10737418.24) + "%" } }))));
+  const { data } = await sb.rpc("storage_used"); store.replaceChildren(h("div", { className: "t" }, "저장공간", h("small", {}, data == null ? "확인하지 못했어요." : `1GB 중 ${(data / 1048576).toFixed(0)}MB 사용 · 차면 오래된 동영상부터 지워요`), h("div", { className: "meter" }, h("i", { style: { width: Math.min(100, (data || 0) / 10737418.24) + "%" } }))));
 }
 function noticePage() {
   const P = h("div", { className: "body" }), on = allowed() && ls.get("a-push") === "on";

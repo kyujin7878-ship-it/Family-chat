@@ -1,6 +1,6 @@
 // 수정해서 올릴 때마다 이 버전과 version.json 을 같이 올리면, 가족 폰에 업데이트 버튼이 뜹니다.
 importScripts("crypt.js");
-const VERSION = "1.11";
+const VERSION = "1.12";
 const SHELL = "a-shell-" + VERSION;
 const FILES = ["./", "app.js", "crypt.js", "style.css", "config.js", "supabase.js", "manifest.webmanifest", "icon-192.png"];
 // 아직 서버 주소가 없던 화면은 버튼을 누를 수 없으니 저절로 새 버전으로 바꾼다

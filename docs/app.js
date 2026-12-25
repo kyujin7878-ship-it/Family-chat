@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.17";
+const VERSION = "1.18";
 const COLORS = ["#4b94c6", "#6f9f86", "#7f7fbd", "#c49158", "#4f9da3", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -217,10 +217,10 @@ function profile(m) {
 }
 const count = c => { const n = unread(c); return n > 0 && h("span", { className: "badge" + (muted(c) ? " off" : "") }, n > 99 ? "99+" : String(n)); };
 function familyList(L) {
-  const row = m => { const a = avatar(null, m); if (m.id !== S.me.id && online(m.id)) a.classList.add("on"); return h("button", { className: "row fam", onclick: () => m.id !== S.me.id && unread(dm(m.id)) ? open1(dm(m.id)) : profile(m) }, a, h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : typingText(dm(m.id)) || (Call.active(dm(m.id)) ? "음성통화 중" : online(m.id) ? "접속 중" : ""))), m.id !== S.me.id && count(dm(m.id))); };
+  const row = m => { const a = avatar(null, m); a.classList.add("lamp", m.id === S.me.id || online(m.id) ? "on" : "off"); return h("button", { className: "row fam", onclick: () => m.id !== S.me.id && unread(dm(m.id)) ? open1(dm(m.id)) : profile(m) }, a, h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : typingText(dm(m.id)) || (Call.active(dm(m.id)) ? "음성통화 중" : online(m.id) ? "접속 중" : ""))), m.id !== S.me.id && count(dm(m.id))); };
   // 늘 아빠·엄마·오빠·동생 순서로. 아직 안 들어온 가족도 자리를 보여 준다
   const all = cfg.family.map((name, i) => S.members.find(m => m.login === loginId(i)) || { id: "", name, login: loginId(i) });
-  const wait = m => h("div", { className: "row fam wait" }, avatar(null, m), h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, "아직 안 들어왔어요")));
+  const wait = m => { const a = avatar(null, m); a.classList.add("lamp", "off"); return h("div", { className: "row fam wait" }, a, h("div", { className: "mid" }, h("b", {}, m.name))); };
   L.replaceChildren(...all.map(m => m.id ? row(m) : wait(m)));
 }
 function renderList() {

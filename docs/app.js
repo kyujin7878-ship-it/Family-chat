@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.37";
+const VERSION = "1.38";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -331,7 +331,7 @@ function renderMsgs() {
   if (stick) bottom();
 }
 const span = s => { const H = Math.floor(s / 3600), M = Math.floor(s % 3600 / 60); return s < 60 ? s + "초" : (H ? H + "시간" + (M ? " " : "") : "") + (M ? M + "분" : ""); };
-function arrow() { const d = document.createElement("i"); d.className = "arw"; d.setAttribute("role", "img"); d.setAttribute("aria-label", "에서"); d.innerHTML = '<svg viewBox="0 0 52 26"><path d="M3 19c5-6 10-6 14-1s9 5 13 0 8-5 16-2"/><path d="M40.500 9.500l6.500 6.700-8.500 3.800"/><path class="hrt" d="M23.500 12c-6-3.800-5.500-8-2.600-8 1.500 0 2.300 1 2.600 2 .300-1 1.100-2 2.600-2 2.900 0 3.400 4.200-2.600 8Z"/></svg>'; return d; }
+function arrow() { const d = document.createElement("i"); d.className = "arw"; d.setAttribute("role", "img"); d.setAttribute("aria-label", "에서"); d.innerHTML = '<svg viewBox="0 3 52 26"><path d="M3 19c5-6 10-6 14-1s9 5 13 0 8-5 16-2"/><path d="M40.500 9.500l6.500 6.700-8.500 3.800"/></svg>'; return d; }
 function callNote(m) { // 오빠 → 동생 보이스톡 30분
   const to = m.chat === FAMILY ? "모두" : member(m.chat.split("_").find(i => i !== m.author))?.name || "나간 가족";
   return h("div", { className: "bub" }, h("div", { className: "cn" }, h("b", {}, member(m.author)?.name || "나간 가족"), arrow(), h("b", {}, to)), h("div", { className: "cd" }, icon("phone"), "보이스톡 " + (m.meta.dur ? span(m.meta.dur) : "부재중")));

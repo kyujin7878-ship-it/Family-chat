@@ -57,7 +57,7 @@ header h1{font-size:calc(20px*var(--z,1));font-weight:700;margin:0 0 0 10px;flex
 .q{display:block;width:100%;text-align:left;border-left:3px solid var(--blue);background:light-dark(#c43d7517,#ffffff14);border-radius:5px;padding:3px 8px;margin:2px 0 4px;font-size:calc(14px*var(--z,1))}
 .q b{display:block;color:var(--link);font-weight:600}.q span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .m.flash .bub,.m.flash .ph{animation:fl 1.2s}@keyframes fl{0%,60%{box-shadow:0 0 0 3px var(--blue)}}
-.call .bub{display:grid;gap:5px}.cn,.cd{display:flex;align-items:center;gap:8px}.cn b{font-weight:600}.arw svg{width:52px;height:26px;stroke-width:2.6;color:#ff85ad}.call .bub .arw svg{width:52px;height:26px;color:#ff85ad}.arw .hrt{fill:#ff85ad;stroke:none;transform-origin:23.5px 8px;animation:hb 1.4s ease-in-out infinite}@keyframes hb{50%{transform:scale(1.25)}}.call .bub svg{color:var(--green);width:20px;height:20px}.miss .bub svg{color:var(--red)}
+.call .bub{display:grid;gap:5px}.cn,.cd{display:flex;align-items:center;gap:8px}.cn b{font-weight:600}.arw svg{width:52px;height:26px;stroke-width:2.6;color:#ff85ad}.call .bub .arw svg{width:52px;height:26px;color:#ff85ad}.call .bub svg{color:var(--green);width:20px;height:20px}.miss .bub svg{color:var(--red)}
 .foot{flex:none;background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
 .rep{display:flex;align-items:center;padding:4px 4px 0 14px;gap:8px}.rep .q{margin:0}
 .bar{display:flex;align-items:flex-end;padding:5px 4px}

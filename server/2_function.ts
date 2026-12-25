@@ -78,7 +78,7 @@ async function signup(b: any) {
   if (had) return { error: "taken" };
   const { count } = await db.from("members").select("id", { count: "exact", head: true });
   if ((count || 0) >= Number(await get("max_members") || 4)) return { error: "정해진 가족 인원이 모두 가입했어요." };
-  if (count && String(b.check) !== await get("keycheck")) return { error: "관리자가 보낸 초대 링크를 눌러 들어와 주세요." };
+  if (count && String(b.check) !== await get("keycheck")) return { error: "지금은 들어올 수 없어요." };
   const { data, error } = await db.auth.admin.createUser({ email: mail(login), password: pw, email_confirm: true });
   if (error || !data.user) return { error: /already|exist/i.test(error?.message || "") ? "taken" : "가입하지 못했어요: " + error?.message };
   const { error: e2 } = await db.from("members").insert({ id: data.user.id, login, name, color: count || 0, owner: !count });
@@ -149,7 +149,7 @@ export async function handle(req: Request) {
       return error ? { error: error.message } : { ok: true };
     };
     if (b.action === "setpw") return out(await setPw(me.id));
-    if (!me.owner) return out({ error: "관리자만 할 수 있어요." });
+    if (!me.owner) return out({ error: "지금은 할 수 없어요." });
     switch (b.action) {
       case "invite": return out({ code: await get("invite") });
       case "resetpw": {

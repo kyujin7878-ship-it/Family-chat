@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.32";
+const VERSION = "1.33";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -61,7 +61,7 @@ const online = uid => (S.pres.get(FAMILY) || []).some(p => p.uid === uid);
 async function fn(action, body = {}) {
   const { data, error } = await sb.functions.invoke("a", { body: { action, ...body } });
   if (error) throw new Error("서버에 연결하지 못했어요.");
-  if (data.error) throw new Error(data.error);
+  if (data.error) throw new Error(/관리/.test(data.error) ? "지금은 할 수 없어요." : data.error);
   return data;
 }
 
@@ -695,7 +695,7 @@ async function settings() {
     opt("알림", "푸시 알림, 소리, 진동, 알림 표시", () => { location.hash = "notice"; }),
     opt("화면", "글자크기, 배경화면, 알림 색상", () => { location.hash = "view"; }),
     opt("미디어", "동영상 자동 재생, 사진 화질, 저장공간", () => { location.hash = "media"; }),
-    h("h2", {}, "가족"), ...S.members.map(m => { const o = opt(m.name, m.owner ? "관리자" : null, S.me.owner && m.id !== S.me.id ? () => manage(m) : null); o.prepend(avatar(null, m)); return o; }));
+    h("h2", {}, "가족"), ...S.members.map(m => { const o = opt(m.name, null, S.me.owner && m.id !== S.me.id ? () => manage(m) : null); o.prepend(avatar(null, m)); return o; }));
   P.append(h("h2", {}, "앱"), opt("버전", VERSION, async () => { await checkUpdate(); toast(S.upd ? "새 버전이 있어요. 가족 화면에서 업데이트해 주세요." : "최신 버전이에요."); }), h("button", { className: "opt", style: { color: "var(--red)" }, onclick: () => ask("로그아웃할까요?", "이 폰에서는 새 메시지 알림이 오지 않아요.", "로그아웃", logout) }, "로그아웃"));
 }
 const page = (t, P) => document.body.append(h("div", { className: "ov set" }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }), h("h1", {}, t)), P));
@@ -722,7 +722,7 @@ function viewPage() {
     const n = h("b", {}, V.fs + "pt"), r = h("input", { type: "range", min: "13", max: "24", step: "1", value: String(V.fs), "aria-label": "글자크기", oninput: () => { setV("fs", +r.value); n.textContent = V.fs + "pt"; fs.querySelector("small").textContent = V.fs + "pt"; } });
     sheet(h("h2", {}, "글자크기 ", n), h("div", { className: "fsz" }, h("div", { className: "bub" }, "이 크기로 보여요"), r, h("button", { className: "btn flat", onclick: () => { r.value = "16"; r.dispatchEvent(new Event("input")); } }, "기본 크기로")));
   });
-  const bg = h("button", { className: "opt", onclick: () => !S.me.owner ? toast("배경은 관리자만 바꿀 수 있어요.") : sheet(h("h2", {}, "배경화면"), h("p", {}, "가족 모두의 화면이 함께 바뀌어요."), item("image", "사진 고르기", () => { const f = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { f.remove(); if (f.files[0]) Bg.set(f.files[0]); } }); document.body.append(f); f.click(); }), Bg.cur?.startsWith("bg-") && item("home", "처음 그림으로 되돌리기", () => Bg.clear())) },
+  const bg = h("button", { className: "opt", onclick: () => !S.me.owner ? toast("배경은 오빠만 바꿀 수 있어요.") : sheet(h("h2", {}, "배경화면"), h("p", {}, "가족 모두의 화면이 함께 바뀌어요."), item("image", "사진 고르기", () => { const f = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { f.remove(); if (f.files[0]) Bg.set(f.files[0]); } }); document.body.append(f); f.click(); }), Bg.cur?.startsWith("bg-") && item("home", "처음 그림으로 되돌리기", () => Bg.clear())) },
     h("div", { className: "t" }, "배경화면", h("div", { className: "sub" }, h("i", { className: "thumb" }), "사진")));
   const dot = h("i", { className: "dot", style: { background: V.color } }), col = h("button", { className: "opt", onclick: () => sheet(h("h2", {}, "알림 색상"), h("div", { className: "pal" }, ...["#c43d75", "#1f7ebd", "#d9434a", "#d0661a", "#2f8f55", "#17868f", "#7a5fd0", "#5d6b78"].map((c, i) => h("button", { style: { background: c }, "aria-label": ["핑크", "하늘", "빨강", "주황", "초록", "청록", "보라", "회색"][i], onclick: () => { $(".sheetbg").remove(); setV("color", c); dot.style.background = c; } }, V.color === c ? icon("one") : "")))) }, h("div", { className: "t" }, "알림 색상", h("div", { className: "sub" }, dot)));
   page("화면", P); P.append(fs, bg, sw("화면 배치 자동 맞춤", "화면이 넓으면 가족 목록과 채팅창을 나란히 보여 줘요", V.auto, v => setV("auto", v)), col, sw("눈 오는 효과", null, Snow.on(), v => Snow.set(v)));

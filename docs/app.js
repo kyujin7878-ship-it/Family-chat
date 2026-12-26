@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.53";
+const VERSION = "1.54";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -659,7 +659,7 @@ const canPush = () => !!AN || "Notification" in window && "PushManager" in windo
 const allowed = () => AN ? AN.notifyOn() : canPush() && Notification.permission === "granted";
 window.onFcmToken = () => S.me && notifySetup(false); window.onNative = () => { tip(); if (S.me) notifySetup(false); if (/^#notice/.test(location.hash)) route(); };
 const pushSub = () => { try { return JSON.parse(AN.token()); } catch { return null; } };
-const wantPush = () => ls.get("a-push") !== "off" && ls.get("a-bgpush") !== "off"; // 푸시 알림, 앱을 꺼도 알림 받기
+const wantPush = () => ls.get("a-push") !== "off"; // 푸시 알림 하나로 켜고 끈다
 async function nativeSetup(askUser) {
   if (askUser) { ls.set("a-push", "on"); if (!AN.notifyOn()) return AN.askNotify(); }
   // 처음에는 휴대폰의 알림 설정을 그대로 따른다. 허용 여부를 아직 안 정한 폰에는 휴대폰의 허용 창을 한 번만 띄운다
@@ -717,12 +717,9 @@ function noticePage() {
   const row = (t, s, v, go) => { const i = h("input", { type: "checkbox", className: "sw", role: "switch", checked: v, onchange: () => go(i.checked) }); return h("label", { className: "opt" }, h("div", { className: "t" }, t, s && h("small", {}, s)), i); };
   const sw = (k, t, s) => row(t, s, N[k], v => { setN(k, v); if (k === "sound") route(); if (k === "vib" && v) navigator.vibrate?.(120); });
   const pick = (k, t) => line(t, AN?.soundName ? AN.soundName(k) : AN ? "휴대폰 기본" : "기본 알림음", () => !AN ? toast("휴대폰 앱에서 고를 수 있어요.") : AN.pickSound ? AN.pickSound(k) : sheet(h("h2", {}, t + " 바꾸기"), h("p", {}, "새 앱에서는 여기에서 휴대폰 소리를 바로 고를 수 있어요. 새 앱을 받은 뒤 지금 앱을 지우고 설치해 주세요."), h("div", { className: "acts" }, h("button", { className: "btn", onclick: () => AN.openApk() }, "새 앱 받기"))), !N.sound);
-  const bgOn = on && ls.get("a-bgpush") !== "off", bg = row("앱을 꺼도 알림 받기", wait ? "새 앱을 설치하면 쓸 수 있어요" : bgOn ? "앱을 꺼도 메시지와 전화를 알려 줘요" : "앱을 켜 둘 때만 알려 줘요", bgOn && !wait, async v => { ls.set("a-bgpush", v ? null : "off"); if (v) await notifySetup(true); else await pushOff(); route(); });
-  if (!on || wait) { bg.classList.add("dimmed"); bg.querySelector("input").disabled = true; }
   page("알림", P);
-  P.append(row("푸시 알림", on ? "" : "꺼져 있어서 메시지 알림이 하나도 안 와요", on, async v => { if (v) await notifySetup(true); else { ls.set("a-push", "off"); await pushOff(); } route(); }),
-    bg,
-    bgOn && !wait && AN ? line("알림 시험", "누르고 앱을 끄면 8초 뒤에 알림이 와요" + (AN.lastPush ? " · 마지막으로 받은 때: " + (+AN.lastPush() ? dayName(+AN.lastPush()) + " " + hm(+AN.lastPush()) : "아직 없음") : ""), async () => {
+  P.append(row("푸시 알림", !on ? "꺼져 있어서 메시지 알림이 하나도 안 와요" : wait ? "새 앱을 설치해야 앱을 꺼도 알림이 와요" : "", on, async v => { if (v) await notifySetup(true); else { ls.set("a-push", "off"); await pushOff(); } route(); }),
+    on && !wait && AN ? line("알림 시험", "누르고 앱을 끄면 8초 뒤에 알림이 와요" + (AN.lastPush ? " · 마지막으로 받은 때: " + (+AN.lastPush() ? dayName(+AN.lastPush()) + " " + hm(+AN.lastPush()) : "아직 없음") : ""), async () => {
       try { await notifySetup(false); const { data, error } = await sb.functions.invoke("pushtest", { body: {} }); if (error || data.error) throw 0; toast(data.phones ? "8초 뒤에 알림이 와요. 지금 앱을 꺼 보세요." : "이 폰이 아직 알림에 등록되지 않았어요. 앱을 껐다 켠 뒤 다시 해 주세요."); } catch { toast("시험하지 못했어요. 인터넷을 확인해 주세요."); }
     }) : "",
     AN?.batteryOk && !AN.batteryOk() ? line("절전에서 빼기", "켜 두지 않으면 알림이 늦거나 안 올 수 있어요. 누르면 켜요", () => AN.askBattery()) : "",

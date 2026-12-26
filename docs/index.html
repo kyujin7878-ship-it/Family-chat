@@ -22,7 +22,7 @@
 <script>
 // 시작 화면: 로고와 이름을 잠깐 보여 준다. 누르거나 전화가 오면 바로 사라지고, 알림을 눌러 열 때는 나오지 않는다
 window.introEnd = now => { const o = document.getElementById("intro"); if (!o) return; if (now) return o.remove(); o.classList.add("out"); setTimeout(() => o.remove(), 350); };
-if (location.hash.length > 1) introEnd(true); else { setTimeout(introEnd, 1900); document.getElementById("intro").onclick = () => introEnd(); }
+if (location.hash.length > 1) introEnd(true); else { setTimeout(introEnd, 2300); document.getElementById("intro").onclick = () => introEnd(); }
 </script>
 <div id="app"></div>
 <audio id="sink" hidden></audio>

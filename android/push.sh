@@ -21,11 +21,11 @@ go(process.argv[2]==="call"?{type:"call",chat:"family",title:"엄마님의 음�
 J
 node send.js msg; sleep 12; adb shell cmd statusbar expand-notifications; sleep 3; shot push
 M=$(adb shell dumpsys notification --noredact | grep -c "NotificationRecord.*pkg=$P"); echo "MSG NOTI: $M"; adb shell cmd statusbar collapse
-node send.js call; sleep 10; shot call; C=$(adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -c "tag=call"); echo "CALL NOTI: $C"
+adb shell appops set $P USE_FULL_SCREEN_INTENT deny; node send.js call; sleep 10; shot call; C=$(adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -c "tag=call"); echo "CALL NOTI: $C"
 # 잠긴 화면에서도 큰 전화 화면이 뜨지 않아야 한다
-node send.js unring; sleep 6; adb shell input keyevent SLEEP; sleep 2; node send.js call; sleep 10; echo "LOCKED: $(adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -c "tag=call")"; adb shell input keyevent WAKEUP; sleep 2; shot locked
+node send.js unring; sleep 6; adb shell appops set $P USE_FULL_SCREEN_INTENT allow; adb shell input keyevent SLEEP; sleep 2; node send.js call; sleep 10; L=$(adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -c "tag=call"); echo "LOCKED: $L"; adb shell input keyevent WAKEUP; sleep 2; shot locked
 echo "TOP: $(adb shell dumpsys activity activities | grep -m1 -i resumedactivity)"; adb shell wm dismiss-keyguard
 node send.js unring; sleep 8; U=$(adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -c "tag=call"); echo "AFTER UNRING: $U"
 adb shell cat /data/data/$P/shared_prefs/a.xml | grep -o 'lastpush" value="[0-9]*'
 adb logcat -d | grep -E "FATAL|AndroidRuntime| A  *:|UnifiedPush|EmbeddedDistrib" | tail -20
-[ "$M" -ge 1 ] && [ "$C" -ge 1 ] && [ "$U" = 0 ]
+[ "$M" -ge 1 ] && [ "$C" -ge 1 ] && [ "$L" -ge 1 ] && [ "$U" = 0 ]

@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.57";
+const VERSION = "1.58";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -55,7 +55,7 @@ const summary = m => m.kind === "image" ? (m.body || "사진") : m.kind === "vid
 const color = m => COLORS[((parseInt(m?.login?.slice(6)) || 1) - 1) % COLORS.length];
 function avatar(chat, m) {
   if (chat === FAMILY) return h("div", { className: "av four" }, ...S.members.slice(0, 4).map(x => h("i", { style: { background: color(x) } }, x.name.slice(0, 1))));
-  const u = Pics.url.get(m?.id); return h("div", { className: "av", "data-u": m?.id || "", style: { background: color(m) } }, (m?.name || "?").trim().slice(0, 1), u && h("img", { className: "pf", src: u, alt: "" }));
+  const u = Pics.val.get("av-" + m?.id); return h("div", { className: "av", "data-u": m?.id || "", style: { background: color(m) } }, (m?.name || "?").trim().slice(0, 1), u && h("img", { className: "pf", src: u, alt: "" }));
 }
 const online = uid => !!member(uid)?.active; // 접속 중 = 로그인한 상태. 앱을 꺼도 로그아웃하기 전까지는 접속 중이다
 
@@ -224,10 +224,13 @@ function shell() {
 }
 function typingText(chat) { const t = S.typing.get(chat); return t && Date.now() - t.t < 4000 && t.uid !== S.me.id ? (chat === FAMILY ? (member(t.uid)?.name || "") + " 입력 중…" : "입력 중…") : ""; }
 const open1 = c => { if (S.chat) location.replace("#" + c); else location.hash = c; };
-function profile(m) {
-  const me = m.id === S.me.id, close = () => $(".sheetbg")?.remove();
-  sheet(h("div", { className: "prof" }, avatar(null, m), h("b", {}, m.name), h("small", {}, me ? "나" : online(m.id) ? "접속 중" : "오프라인"),
-    h("div", { className: "ctl" }, ...(me ? [["image", "프로필 사진", () => Pics.menu()], ["gear", "내 설정", () => { location.hash = "settings"; }]] : [["phone", "음성통화", () => Call.start(dm(m.id))]]).map(([i, t, go]) => h("button", { onclick: () => { close(); go(); } }, h("span", { className: "cb" }, icon(i)), t)))));
+function profile(m) { location.hash = "who-" + m.id; }
+function whoPage(m) { // 가족 이름을 누르면: 프로필 사진, 배경, 한마디. 내 것만 고칠 수 있다
+  const me = m.id === S.me.id, bg = Pics.val.get("pb-" + m.id), st = Pics.val.get("st-" + m.id), old = $(".pro");
+  const o = h("div", { className: "ov pro", "data-u": m.id, style: bg ? { backgroundImage: `url("${bg}")` } : { backgroundColor: color(m) } }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; })),
+    h("div", { className: "who3" }, avatar(null, m), h("b", {}, m.name), st && h("p", {}, st),
+      h("div", { className: "ctl" }, h("button", { onclick: () => me ? Pics.menu() : Call.start(dm(m.id)) }, h("span", { className: "cb" }, icon(me ? "pen" : "phone")), me ? "프로필 편집" : "음성통화"))));
+  old ? old.replaceWith(o) : document.body.append(o);
 }
 function familyList(L) {
   const row = m => { const a = avatar(null, m); a.classList.add("lamp", m.id === S.me.id || online(m.id) ? "on" : "off"); return h("button", { className: "row fam", onclick: () => profile(m) }, a, h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : typingText(dm(m.id)) || (Call.active(dm(m.id)) ? "음성통화 중" : online(m.id) ? "접속 중" : "")))); };
@@ -250,7 +253,8 @@ function route() {
   if (!S.me) return;
   const k = location.hash.slice(1);
   if (k.startsWith("answer-")) { Call.auto = { c: k.slice(7), t: Date.now() }; return location.replace("#" + (k.slice(7) === FAMILY ? FAMILY : "")); }
-  $(".view")?.remove(); $(".set")?.remove(); $(".sheetbg")?.remove();
+  $(".view")?.remove(); $(".set")?.remove(); $(".sheetbg")?.remove(); $(".pro")?.remove();
+  if (k.startsWith("who-") && member(k.slice(4))) return whoPage(member(k.slice(4)));
   if (k === "settings") return settings(); if (k === "notice") return noticePage(); if (k === "notice-show") return showPage(); if (k === "view") return viewPage(); if (k === "media") return mediaPage();
   const c = k === FAMILY ? k : null; // 개인톡은 없다. 1:1 은 통화만
   if (c === S.chat && (c || $(".pick"))) return;
@@ -702,13 +706,13 @@ async function settings() {
   let P = h("div", { className: "body" });
   document.body.append(h("div", { className: "ov set" }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }), h("h1", {}, "설정")), P));
   const opt = (t, s, on, r) => h(on ? "button" : "div", { className: "opt", onclick: on }, h("div", { className: "t" }, t, s && h("small", {}, s)), r);
-  const pic = opt("프로필 사진", "누르면 사진을 고를 수 있어요", () => Pics.menu()); pic.prepend(avatar(null, S.me));
+  const pic = opt("내 프로필", "프로필 사진, 배경, 한마디", () => profile(S.me)); pic.prepend(avatar(null, S.me));
   P.append(h("h2", {}, "나"), pic, opt("닉네임", S.me.name, () => edit("닉네임 바꾸기", S.me.name, "text", async v => { const { error } = await sb.from("members").update({ name: v.slice(0, 20) }).eq("id", S.me.id); if (error) throw new Error("바꾸지 못했어요."); await sync(); route(); })),
     opt("비밀번호 바꾸기", null, () => edit("새 비밀번호 (4자 이상)", "", "password", async v => { const p = await newPw(S.me.login, v); await fn("setpw", { pw: p }); const { error } = await sb.auth.signInWithPassword({ email: S.me.login + "@a-messenger.invalid", password: p }); if (error) throw new Error("바꿨지만 다시 로그인이 필요해요."); keep(S.me.login, p); toast("비밀번호를 바꿨어요."); })),
     opt("알림", "푸시 알림, 소리, 진동, 미리보기", () => { location.hash = "notice"; }),
     opt("화면", "글자크기, 배경화면, 알림 색상", () => { location.hash = "view"; }),
     opt("미디어", "동영상 자동 재생, 사진 화질, 저장공간", () => { location.hash = "media"; }),
-    h("h2", {}, "가족"), ...S.members.map(m => { const o = opt(m.name, null); o.prepend(avatar(null, m)); return o; }));
+    h("h2", {}, "가족"), ...S.members.map(m => { const o = opt(m.name, null, () => profile(m)); o.prepend(avatar(null, m)); return o; }));
   P.append(h("h2", {}, "앱"), opt("버전", VERSION, async () => { await checkUpdate(); if (!reg?.waiting) toast("최신 버전이에요."); }), h("button", { className: "opt", style: { color: "var(--red)" }, onclick: () => ask("로그아웃할까요?", "이 폰에서는 새 메시지 알림이 오지 않아요.", "로그아웃", logout) }, "로그아웃"));
 }
 const page = (t, P) => document.body.append(h("div", { className: "ov set" }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }), h("h1", {}, t)), P));
@@ -752,48 +756,53 @@ async function mediaPage() {
 }
 function edit(t, v, type, save) { const i = h("input", { className: "in", type, value: v, id: "edit" }), go = async () => { if (!i.value.trim()) return; try { await save(i.value.trim()); $(".sheetbg")?.remove(); } catch (e) { toast(e.message); } }; sheet(h("h2", {}, t), i, h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn", onclick: go }, "저장"))); i.onkeydown = e => e.key === "Enter" && go(); i.focus(); }
 async function newPw(login, v) { if (v.length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요."); return Crypt.password(login, v); }
-async function logout() { keep(null); await Call.leave(); await pushOff().catch(() => { }); try { await sb.from("members").update({ active: false }).eq("id", S.me.id); } catch { } await sb.auth.signOut({ scope: "local" }); try { await caches.delete("a-media"); } catch { } ls.set("a-pics", null); ls.set("a-bg", null); ls.set("a-bgk", null); ls.set("a-nbg", null); AN?.setBg?.(""); history.replaceState(null, "", "./"); location.reload(); }
+async function logout() { keep(null); await Call.leave(); await pushOff().catch(() => { }); try { await sb.from("members").update({ active: false }).eq("id", S.me.id); } catch { } await sb.auth.signOut({ scope: "local" }); try { await caches.delete("a-media"); } catch { } ls.set("a-prof", null); ls.set("a-bg", null); ls.set("a-bgk", null); ls.set("a-nbg", null); AN?.setBg?.(""); history.replaceState(null, "", "./"); location.reload(); }
 
-/* ---------- 프로필 사진: 각자 자기 것만 바꾼다. 서버에는 암호문으로만 둔다 ---------- */
+/* ---------- 프로필: 사진(av), 배경(pb), 한마디(st). 각자 자기 것만 바꾸고, 서버에는 암호문으로만 둔다 ---------- */
 const Pics = {
-  url: new Map(), cur: new Map(), // 사람 → 그림 주소, 파일 이름
+  val: new Map(), cur: new Map(), // "av-사람" → 그림 주소나 글, 파일 이름
   box: () => sb.storage.from("media"),
+  async list(pre) { const { data, error } = await this.box().list(FAMILY, { search: pre, limit: 100 }); if (error) throw error; return data.map(f => f.name).filter(n => n.startsWith(pre)); },
   async names() { // 사람마다 가장 새 것
-    const { data, error } = await this.box().list(FAMILY, { search: "av-", limit: 100 }); if (error) throw error; const o = {};
-    for (const { name } of data) { const x = /^av-([0-9a-z-]+)-(\d+)$/.exec(name); if (x && !(o[x[1]] && +o[x[1]].split("-").pop() > +x[2])) o[x[1]] = name; } return o;
+    const o = {}; for (const n of (await Promise.all(["av-", "pb-", "st-"].map(k => this.list(k)))).flat()) { const x = /^((?:av|pb|st)-[0-9a-z-]+)-(\d+)$/.exec(n); if (x && !(o[x[1]] && +o[x[1]].split("-").pop() > +x[2])) o[x[1]] = n; } return o;
   },
-  async open(uid, n) {
-    if (this.cur.get(uid) === n) return; const key = "https://media.local/family/" + n; let c, enc; try { c = await caches.open("a-media"); enc = await (await c.match(key))?.blob(); } catch { }
+  async open(k, n) {
+    if (this.cur.get(k) === n) return; const key = "https://media.local/family/" + n, t = k.slice(0, 2); let c, enc; try { c = await caches.open("a-media"); enc = await (await c.match(key))?.blob(); } catch { }
     if (!enc) { const { data, error } = await this.box().download(FAMILY + "/" + n); if (error) throw error; enc = data; try { await c?.put(key, new Response(enc)); } catch { } }
-    this.put(uid, n, URL.createObjectURL(await Crypt.openFile(FAMILY, enc, "av|" + n, "image/jpeg")));
+    const b = await Crypt.openFile(FAMILY, enc, t + "|" + n, t === "st" ? "text/plain" : "image/jpeg"); this.put(k, n, t === "st" ? await b.text() : URL.createObjectURL(b));
   },
-  put(uid, n, u) { // 이미 화면에 있는 동그라미도 바로 바꾼다
-    const old = this.url.get(uid); if (n) { this.cur.set(uid, n); this.url.set(uid, u); } else { this.cur.delete(uid); this.url.delete(uid); } ls.set("a-pics", JSON.stringify(Object.fromEntries(this.cur)));
-    for (const a of document.querySelectorAll(`.av[data-u="${uid}"]`)) { a.querySelector(".pf")?.remove(); if (n) a.append(h("img", { className: "pf", src: u, alt: "" })); } if (old) setTimeout(() => URL.revokeObjectURL(old), 5000);
+  put(k, n, v) { // 이미 화면에 있는 사진도 바로 바꾼다
+    const old = this.val.get(k), uid = k.slice(3); if (n) { this.cur.set(k, n); this.val.set(k, v); } else { this.cur.delete(k); this.val.delete(k); } ls.set("a-prof", JSON.stringify(Object.fromEntries(this.cur)));
+    if (k.startsWith("av")) for (const a of document.querySelectorAll(`.av[data-u="${uid}"]`)) { a.querySelector(".pf")?.remove(); if (n) a.append(h("img", { className: "pf", src: v, alt: "" })); }
+    if ($(".pro")?.dataset.u === uid && member(uid)) whoPage(member(uid)); if (/^blob:/.test(old || "")) setTimeout(() => URL.revokeObjectURL(old), 5000);
   },
   async load() {
     if (this.busy) return; this.busy = true;
     try {
-      if (!this.cur.size) { let o = {}; try { o = JSON.parse(ls.get("a-pics") || "{}"); } catch { } for (const [u, n] of Object.entries(o)) await this.open(u, n).catch(() => { }); }
-      const o = await this.names(); for (const [u, n] of Object.entries(o)) await this.open(u, n).catch(() => { }); for (const u of [...this.cur.keys()]) if (!o[u]) this.put(u);
-    } catch { } finally { this.busy = false; } // 인터넷이 없으면 폰에 있던 사진을 그대로 쓴다
+      if (!this.cur.size) { let o = {}; try { o = JSON.parse(ls.get("a-prof") || "{}"); } catch { } await Promise.all(Object.entries(o).map(([k, n]) => this.open(k, n).catch(() => { }))); }
+      const o = await this.names(); await Promise.all(Object.entries(o).map(([k, n]) => this.open(k, n).catch(() => { }))); for (const k of [...this.cur.keys()]) if (!o[k]) this.put(k);
+    } catch { } finally { this.busy = false; } // 인터넷이 없으면 폰에 있던 것을 그대로 쓴다
   },
   menu() {
-    const pick = () => { const f = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { f.remove(); if (f.files[0]) this.set(f.files[0]); } }); document.body.append(f); f.click(); };
-    sheet(h("h2", {}, "프로필 사진"), item("image", "사진 고르기", pick), this.url.has(S.me.id) && item("trash", "사진 지우기", () => this.clear(), true));
+    const me = S.me.id, has = t => this.val.has(t + "-" + me), pick = t => { const f = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { f.remove(); if (f.files[0]) this.photo(t, f.files[0]); } }); document.body.append(f); f.click(); };
+    const write = () => { edit("한마디", this.val.get("st-" + me) || "", "text", v => this.set("st", new Blob([v.slice(0, 60)]), v.slice(0, 60))); $("#edit").maxLength = 60; };
+    const row = (t, name, i, go) => h("div", { className: "edrow" }, item(i, name + (has(t) ? (t === "st" ? " 수정" : " 바꾸기") : (t === "st" ? " 쓰기" : " 넣기")), go), has(t) && h("button", { className: "del", "aria-label": name + " 삭제", onclick: () => { $(".sheetbg")?.remove(); this.clear(t); } }, "삭제"));
+    sheet(h("h2", {}, "프로필 편집"), row("av", "프로필 사진", "user", () => pick("av")), row("pb", "배경", "image", () => pick("pb")), row("st", "한마디", "pen", write));
   },
-  async mine() { const { data, error } = await this.box().list(FAMILY, { search: "av-" + S.me.id + "-", limit: 100 }); if (error) throw error; return data.map(f => f.name).filter(n => n.startsWith("av-" + S.me.id + "-")); },
   async drop(a) { if (!a.length) return; const { error } = await this.box().remove(a.map(n => FAMILY + "/" + n)); if (error) throw error; },
   tell() { return sb.from("members").update({ active: true }).eq("id", S.me.id).then(() => { }, () => { }); }, // 다른 가족의 앱도 바로 새로 읽게 한다
-  async set(file) {
+  async set(t, b, v) {
+    const k = t + "-" + S.me.id, n = k + "-" + Date.now(); let old; try { old = await this.list(k + "-"); const { error } = await this.box().upload(FAMILY + "/" + n, await Crypt.sealFile(FAMILY, b, t + "|" + n), { contentType: "application/octet-stream" }); if (error) throw error; } catch { throw new Error("저장하지 못했어요. 다시 시도해 주세요."); }
+    this.put(k, n, v ?? URL.createObjectURL(b)); await this.drop(old).catch(() => { }); await this.tell();
+  },
+  async photo(t, file) {
     try {
-      toast("사진을 올리고 있어요."); const u = URL.createObjectURL(file), img = h("img", { src: u }); await img.decode(); const w = img.naturalWidth, t = img.naturalHeight, k = Math.min(w, t), z = Math.min(512, k), c = h("canvas", { width: z, height: z }), g = c.getContext("2d");
-      g.fillStyle = "#fff"; g.fillRect(0, 0, z, z); g.imageSmoothingQuality = "high"; g.drawImage(img, (w - k) / 2, (t - k) / 2, k, k, 0, 0, z, z); URL.revokeObjectURL(u); const b = await new Promise(r => c.toBlob(r, "image/jpeg", .88));
-      const old = await this.mine(), n = "av-" + S.me.id + "-" + Date.now(), { error } = await this.box().upload(FAMILY + "/" + n, await Crypt.sealFile(FAMILY, b, "av|" + n), { contentType: "application/octet-stream" }); if (error) throw error;
-      this.put(S.me.id, n, URL.createObjectURL(b)); await this.drop(old).catch(() => { }); await this.tell(); toast("프로필 사진을 바꿨어요.");
+      toast("사진을 올리고 있어요."); const u = URL.createObjectURL(file), img = h("img", { src: u }); await img.decode(); const w = img.naturalWidth, H = img.naturalHeight; let b;
+      if (t === "pb") b = await shrink(img, w, H, 1920, .84); else { const k = Math.min(w, H), z = Math.min(512, k), c = h("canvas", { width: z, height: z }), g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, z, z); g.imageSmoothingQuality = "high"; g.drawImage(img, (w - k) / 2, (H - k) / 2, k, k, 0, 0, z, z); b = await new Promise(r => c.toBlob(r, "image/jpeg", .88)); }
+      URL.revokeObjectURL(u); await this.set(t, b); toast(t === "pb" ? "배경을 바꿨어요." : "프로필 사진을 바꿨어요.");
     } catch { toast("사진을 바꾸지 못했어요. 다시 시도해 주세요."); }
   },
-  async clear() { try { await this.drop(await this.mine()); this.put(S.me.id); await this.tell(); toast("프로필 사진을 지웠어요."); } catch { toast("지우지 못했어요. 다시 시도해 주세요."); } },
+  async clear(t) { const k = t + "-" + S.me.id; try { await this.drop(await this.list(k + "-")); this.put(k); await this.tell(); toast("삭제했어요."); } catch { toast("삭제하지 못했어요. 다시 시도해 주세요."); } },
 };
 
 /* ---------- 가족 배경 사진 ---------- */

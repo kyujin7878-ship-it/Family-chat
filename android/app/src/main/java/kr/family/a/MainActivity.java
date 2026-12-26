@@ -51,10 +51,6 @@ public class MainActivity extends Activity {
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> c, FileChooserParams p) {
                 if (pick != null) pick.onReceiveValue(null); pick = c;
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"}).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                if (Build.VERSION.SDK_INT >= 33) { // 파일 창 대신 갤러리처럼 사진이 바로 보이는 화면
-                    i = new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES); String t = String.join(",", p.getAcceptTypes()); if (!t.contains("video")) i.setType("image/*");
-                    if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, Math.min(30, android.provider.MediaStore.getPickImagesMaxLimit()));
-                }
                 try { startActivityForResult(i, 3); } catch (ActivityNotFoundException e) { pick = null; return false; } return true;
             }
         });

@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.72";
+const VERSION = "1.73";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -506,17 +506,17 @@ function resend(m) { m.state = "sending"; renderMsgs(); push(m); }
 function preview(files) {
   files = files.filter(f => /^(image|video)\//.test(f.type)); if (!files.length) return toast("사진과 동영상만 보낼 수 있어요.");
   const big = files.filter(f => f.type.startsWith("video") && f.size > MAX); if (big.length) { files = files.filter(f => !big.includes(f)); sheet(h("h2", {}, "100MB 이하 영상만 업로드 가능해요"), h("p", {}, "고른 동영상은 " + big.map(f => Math.ceil(f.size / 1048576) + "MB").join(", ") + "예요. 휴대폰에서 짧게 자르거나 용량을 줄여서 다시 올려 주세요."), h("div", { className: "acts" }, h("button", { className: "btn", onclick: () => { $(".sheetbg").remove(); if (files.length) preview(files); } }, files.length ? "나머지만 보내기" : "확인"))); return; }
-  const chat = S.chat, cap = h("input", { className: "in", id: "cap", placeholder: "설명 추가" }), urls = files.map(f => URL.createObjectURL(f));
+  const chat = S.chat, urls = files.map(f => URL.createObjectURL(f));
   sheet(h("h2", {}, files.length > 1 ? `${files.length}개 보내기` : files[0].type.startsWith("image") ? "사진 보내기" : "동영상 보내기"),
-    h("div", { className: "prev" }, ...files.map((f, i) => f.type.startsWith("image") ? h("img", { src: urls[i], alt: "" }) : h("video", { src: urls[i] + "#t=0.1", muted: true, playsInline: true, preload: "metadata" }))), cap,
+    h("div", { className: "prev" }, ...files.map((f, i) => f.type.startsWith("image") ? h("img", { src: urls[i], alt: "" }) : h("video", { src: urls[i] + "#t=0.1", muted: true, playsInline: true, preload: "metadata" }))),
     h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn", onclick: () => { $(".sheetbg").remove(); go(); } }, "보내기")));
   async function go() {
-    const say = cap.value.trim(), all = files.map((f, i) => ({ f, u: urls[i] })), pics = all.filter(x => x.f.type.startsWith("image")), jobs = [];
+    const all = files.map((f, i) => ({ f, u: urls[i] })), pics = all.filter(x => x.f.type.startsWith("image")), jobs = [];
     // 사진 여러 장은 서른 장까지 한 묶음, 동영상은 하나씩
     if (pics.length > 1) for (let i = 0; i < pics.length; i += ALBUM) { const g = pics.slice(i, i + ALBUM); jobs.push(g.length > 1 ? { g } : g[0]); } else jobs.push(...pics); jobs.push(...all.filter(x => !pics.includes(x)));
     if (pics.length > 3) toast("사진을 준비하고 있어요.");
     for (let i = 0; i < jobs.length; i++) {
-      const x = jobs[i], body = i ? "" : say; let m;
+      const x = jobs[i], body = ""; let m;
       if (x.g) { m = draft("image", chat, { file: x.g[0].f, body }); await probeAlbum(m, x.g); if (!m.blobs.length) continue; if (m.blobs.length === 1) { m.blob = m.blobs[0]; m.local = m.locals[0]; delete m.meta.album; m.blobs = m.locals = null; } else m.body ||= `사진 ${m.blobs.length}장`; }
       else { m = draft(x.f.type.startsWith("image") ? "image" : "video", chat, { file: x.f, local: x.u, body }); try { await probe(m); } catch { toast("열 수 없는 파일이에요: " + x.f.name); continue; } }
       put(m); await push(m);

@@ -1,0 +1,16 @@
+name: 업데이트 알림
+# 새 버전이 실제로 열린 뒤에 가족 폰으로 업데이트 알림을 보낸다
+on: { workflow_dispatch: , push: { branches: [main], paths: ["docs/version.json"] } }
+permissions: { contents: read }
+concurrency: { group: news, cancel-in-progress: true }
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          V=$(jq -r .version docs/version.json)
+          for i in $(seq 1 60); do N=$(curl -s "https://kyujin7878-ship-it.github.io/Family-chat/version.json?t=$RANDOM$i" | jq -r .version); [ "$N" = "$V" ] && break; sleep 10; done
+          [ "$N" = "$V" ] || { echo "아직 $N"; exit 1; }
+          sleep 20; curl -sf -X POST https://wspffsbnoyjzfntecrvm.supabase.co/functions/v1/news

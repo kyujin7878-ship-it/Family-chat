@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.70";
+const VERSION = "1.71";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -199,7 +199,19 @@ function openChans() {
       .subscribe(s => { if (s === "SUBSCRIBED") track(c); });
   }
 }
-function track(c) { S.chans.get(c)?.track({ uid: S.me.id, call: Call.cur?.chat === c ? { id: Call.cur.id, at: Call.cur.at, by: Call.cur.by, mute: Call.cur.mute } : null }); }
+function track(c) { // 단톡방에는 1:1 통화도 "누가 누구와 통화 중"인지만 알린다
+  const k = Call.cur; S.chans.get(c)?.track({ uid: S.me.id, call: k?.chat === c ? { id: k.id, at: k.at, by: k.by, mute: k.mute } : null, ...(c === FAMILY && k ? { on: { id: k.id, by: k.by, to: k.chat === FAMILY ? null : k.chat.split("_").find(i => i !== k.by) } } : {}) });
+  if (c !== FAMILY) track(FAMILY);
+}
+function talks() { // 지금 하고 있는 통화들
+  const o = new Map(); for (const p of S.pres.get(FAMILY) || []) { const c = p.on; if (!c?.id || !member(p.uid)) continue; if (!o.has(c.id)) o.set(c.id, { by: c.by, to: c.to, who: new Set() }); o.get(c.id).who.add(p.uid); } return [...o.values()];
+}
+const talking = uid => talks().some(t => t.who.has(uid) && t.who.size > 1);
+function callText() {
+  const nm = i => member(i)?.name || "가족";
+  return talks().map(t => t.to ? (t.who.size > 1 ? `${nm(t.by)} · ${nm(t.to)} 통화 중` : `${nm(t.by)} → ${nm(t.to)} 전화 거는 중…`)
+    : t.who.size > 1 ? S.members.filter(m => t.who.has(m.id)).map(m => m.name).join(", ") + " 전체전화 중" : `${nm([...t.who][0])} 전체전화 거는 중…`).join(" / ");
+}
 const lastOther = chat => { const l = list(chat); for (let i = l.length - 1; i >= 0; i--) if (l[i].author !== S.me.id) return l[i]; };
 function unread(chat) { const at = Date.parse(S.reads.get(chat + S.me.id) || 0); return list(chat).filter(m => m.author !== S.me.id && !m.state && !(m.kind === "call" && m.meta?.to && m.meta.to !== S.me.id) && Date.parse(m.created_at) > at).length; } // 남들끼리 한 전화는 안 읽은 수에 넣지 않는다
 function markRead() {
@@ -237,7 +249,7 @@ function whoPage(m) { // 가족 이름을 누르면: 프로필 사진, 배경, �
 // 프로필 사진 아래의 버전. 최신이면 핑크, 아니면 회색 숫자. 버전을 알리지 않던 예전 앱은 숫자를 몰라 "업데이트 전"
 const verTag = m => { const v = m.id === S.me.id ? VERSION : m.ver, n = x => +String(x).split(".")[1] || 0, ok = v && n(v) >= Math.max(n(VERSION), ...S.members.map(x => n(x.ver))); return h("small", { className: "ver" + (ok ? " new" : "") }, v ? "v" + v : "업데이트 전"); };
 function familyList(L) {
-  const row = m => { const a = avatar(null, m); a.classList.add("lamp", m.id === S.me.id || online(m.id) ? "on" : "off"); return h("button", { className: "row fam", onclick: () => profile(m) }, h("div", { className: "avv" }, a, verTag(m)), h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : typingText(dm(m.id)) || (Call.active(dm(m.id)) ? "음성통화 중" : online(m.id) ? "접속 중" : ""))), Pics.val.get("st-" + m.id) && h("span", { className: "mot" }, Pics.val.get("st-" + m.id))); };
+  const row = m => { const a = avatar(null, m); a.classList.add("lamp", m.id === S.me.id || online(m.id) ? "on" : "off"); return h("button", { className: "row fam", onclick: () => profile(m) }, h("div", { className: "avv" }, a, verTag(m)), h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : typingText(dm(m.id)) || (Call.active(dm(m.id)) || talking(m.id) ? "통화 중" : online(m.id) ? "접속 중" : ""))), Pics.val.get("st-" + m.id) && h("span", { className: "mot" }, Pics.val.get("st-" + m.id))); };
   // 늘 아빠·엄마·규진·효정 순서로. 아직 안 들어온 가족도 자리를 보여 준다
   const all = cfg.family.map((name, i) => S.members.find(m => m.login === loginId(i)) || { id: "", name, login: loginId(i) });
   const wait = m => { const a = avatar(null, m); a.classList.add("lamp", "off"); return h("div", { className: "row fam wait" }, a, h("div", { className: "mid" }, h("b", {}, m.name))); };
@@ -246,7 +258,7 @@ function familyList(L) {
 function renderList() {
   const L = $(".list"); if (!L || !S.me) return;
   const t = unread(FAMILY); document.title = t ? `(${t}) 헌이네톡` : "헌이네톡"; navigator.setAppBadge?.(t).catch(() => { });
-  $(".side h1").textContent = `우리가족 - ${S.members.length}명`; $(".tabs [data-t=family]").classList.add("on");
+  const now = typingText(FAMILY) || callText(); $(".side h1").replaceChildren(`우리가족 - ${S.members.length}명`, now ? h("small", { className: "fsub" }, now) : ""); $(".tabs [data-t=family]").classList.add("on");
   const e = $(".tabs [data-t=chats] em"); e.hidden = !t; e.textContent = t > 99 ? "99+" : t; // 헌이네톡방의 안 읽은 수
   familyList(L);
 }
@@ -290,7 +302,7 @@ new ResizeObserver(() => { if (stick) bottom(); }).observe(document.body);
 function headSub() {
   const e = $("#sub"), c = S.chat; if (!e || !c) return;
   const n = S.members.filter(m => m.active).length;
-  e.textContent = typingText(c) || (c === FAMILY ? (n > 1 ? `${n}명 접속 중` : "") : online(other(c)?.id) ? "접속 중" : "오프라인");
+  const call = callText(); e.classList.toggle("live", !!(typingText(c) || call)); e.textContent = typingText(c) || call || (c === FAMILY ? (n > 1 ? `${n}명 접속 중` : "") : online(other(c)?.id) ? "접속 중" : "오프라인");
   $(".join").hidden = !Call.active(c) || Call.cur?.chat === c;
 }
 async function older() {
@@ -352,7 +364,7 @@ function bubble(m, first, r, last) {
   const el = h("div", { className: "m" + (mine ? " me" : "") + (first ? " first" : "") + (pic ? " pic" : "") + (m.kind === "call" ? " call" + (m.meta.dur ? "" : " miss") : "") }); el.dataset.id = m.id;
   const quote = m.reply_to && h("button", { className: "q", onclick: () => jump(m.reply_to) }, h("b", {}, (r ? member(r.author)?.name || "나간 가족" : "이전 메시지") + "에게 답장"), h("span", {}, r ? summary(r) : ""));
   const body = m.kind === "call" ? callNote(m)
-    : pic ? h("div", { className: "pb" }, quote && h("div", { className: "bub" }, quote), photo(m), m.body && h("div", { className: "bub" }, h("span", { className: "tx" }, linkify(m.body))))
+    : pic ? h("div", { className: "pb" }, quote && h("div", { className: "bub" }, quote), photo(m), capOf(m) && h("div", { className: "bub" }, h("span", { className: "tx" }, linkify(capOf(m)))))
       : h("div", { className: "bub" + (callsMe(m) ? " called" : "") }, quote, h("span", { className: "tx" }, linkify(m.body)));
   if (!mine) el.append(first ? h("button", { className: "ma", "aria-label": (a?.name || "") + " 프로필", onclick: () => a && profile(a) }, avatar(null, a)) : h("div", { className: "ma" }));
   el.append(h("div", { className: "col" }, !mine && first && h("div", { className: "nm" }, a?.name || "나간 가족"), h("div", { className: "ln" }, body, side)));
@@ -367,19 +379,38 @@ function jump(id) { const e = nodes.get(id)?.el; if (!e) return toast("위로 �
 
 /* ---------- 사진·동영상 보기 ---------- */
 const mem = new Map();
-async function mediaUrl(m) { // 한 번 받은 파일은 암호문 그대로 폰에 두고 데이터를 아낀다
-  if (mem.has(m.path)) return mem.get(m.path);
+async function mediaUrl(m, i = 0) { // 한 번 받은 파일은 암호문 그대로 폰에 두고 데이터를 아낀다
+  const al = album(m), id = al ? partPath(m.path, i) : m.path; if (al && m.locals?.[i]) return m.locals[i]; if (mem.has(id)) return mem.get(id);
   const p = (async () => {
-    const type = /^(image\/(jpeg|gif)|video\/[\w.-]+)$/.test(m.meta.type) ? m.meta.type : "application/octet-stream", out = []; let c; try { c = await caches.open("a-media"); } catch { }
-    for (let i = 0; i < partsOf(m); i++) {
-      const at = partPath(m.path, i), key = "https://media.local/" + at; let enc; try { enc = await (await c.match(key))?.blob(); } catch { }
+    const type = typeOf(m, i), out = []; let c; try { c = await caches.open("a-media"); } catch { }
+    for (const n of al ? [i] : Array.from({ length: partsOf(m) }, (_, x) => x)) {
+      const at = partPath(m.path, n), key = "https://media.local/" + at; let enc; try { enc = await (await c.match(key))?.blob(); } catch { }
       if (!enc) { const { data, error } = await sb.storage.from("media").download(at); if (error) throw error; enc = data; try { await c?.put(key, new Response(enc)); } catch { } }
-      out.push(await Crypt.openFile(m.chat, enc, partAad(m, i), type));
+      out.push(await Crypt.openFile(m.chat, enc, partAad(m, n), type));
     }
     return URL.createObjectURL(out.length > 1 ? new Blob(out, { type }) : out[0]);
-  })(); mem.set(m.path, p); p.catch(() => mem.delete(m.path)); return p;
+  })(); mem.set(id, p); p.catch(() => mem.delete(id)); return p;
+}
+const typeOf = (m, i) => album(m) ? (album(m)[i]?.[2] ? "image/gif" : "image/jpeg") : /^(image\/(jpeg|gif)|video\/[\w.-]+)$/.test(m.meta.type) ? m.meta.type : "application/octet-stream";
+const capOf = m => album(m) && m.body === `사진 ${album(m).length}장` ? "" : m.body; // 묶음의 자동 글은 말풍선으로 보이지 않는다
+function albumBox(m, al) { // 카톡처럼 한 줄에 두세 장씩
+  const rows = [], box = h("div", { className: "alb" }); let n = al.length; while (n) { const k = n === 2 || n === 4 ? 2 : 3; rows.push(k); n -= k; }
+  let i = 0; for (const k of rows) { const R = h("div", {}); for (let x = 0; x < k; x++, i++) { const a = i, b = h("button", { className: "ph", "aria-label": `사진 ${a + 1} 크게 보기`, onclick: () => { if (!m.state) viewer(m, a); } }), show = u => b.prepend(h("img", { src: u, alt: "사진" }));
+    if (m.locals?.[a]) show(m.locals[a]); else new IntersectionObserver((e, o) => { if (e.some(y => y.isIntersecting)) { o.disconnect(); mediaUrl(m, a).then(show).catch(() => { }); } }, { rootMargin: "400px" }).observe(b); R.append(b); } box.append(R); }
+  if (m.state === "sending") box.append(h("span", { className: "play", id: "p-" + m.id }, m.pct || "0%")); return box;
+}
+async function saveFile(m, i = 0) { // 갤러리의 헌이네톡 앨범에 저장
+  const type = typeOf(m, i), ext = { "image/jpeg": "jpg", "image/gif": "gif", "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" }[type] || "bin", file = `헌이네톡_${new Date(m.created_at).toLocaleDateString("sv")}_${m.id.slice(0, 4)}${album(m) ? "_" + String(i + 1).padStart(2, "0") : ""}.${ext}`, u = m.local || await mediaUrl(m, i);
+  if (AN) { const b = new Uint8Array(await (await fetch(u)).arrayBuffer()), id = AN.saveOpen(file, type); for (let i = 0; i < b.length; i += 393216) { let s = ""; for (let j = i; j < Math.min(b.length, i + 393216); j += 32768) s += String.fromCharCode(...b.subarray(j, Math.min(b.length, i + 393216, j + 32768))); AN.saveWrite(id, btoa(s)); } if (!AN.saveClose(id)) throw 0; }
+  else { const a = h("a", { href: u, download: file }); document.body.append(a); a.click(); a.remove(); await wait(250); }
+}
+async function save(m, only) { // only 가 없으면 묶음 전체
+  const list = album(m) && only == null ? album(m).map((_, i) => i) : [only || 0]; let ok = 0; if (list.length > 1) toast(`사진 ${list.length}장을 저장하고 있어요.`);
+  for (const i of list) try { await saveFile(m, i); ok++; } catch { }
+  toast(ok === list.length ? (list.length > 1 ? `사진 ${ok}장을 모두 저장했어요.` : AN ? "갤러리에 저장했어요." : "저장했어요.") : ok ? `${list.length}장 중 ${ok}장만 저장했어요.` : "저장하지 못했어요.");
 }
 function photo(m) {
+  const al = album(m); if (al) return albumBox(m, al);
   const w = +m.meta.w || 4, hh = +m.meta.h || 3, thumb = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.meta.thumb || "") ? m.meta.thumb : "";
   const box = h("button", { className: "ph", "aria-label": m.kind === "image" ? "사진 크게 보기" : "동영상 재생", style: { aspectRatio: `${w}/${hh}`, width: `min(${Math.round(Math.min(240, 300 * w / hh))}px, 56vw)`, backgroundImage: thumb ? `url(${thumb})` : "" }, onclick: () => { if (!m.state) viewer(m); } });
   if (m.kind === "image") {
@@ -400,16 +431,22 @@ function bigPic(t, u) { // 자르지 않은 원래 비율 그대로. 두 번 누
   const c = h("div", { className: "c" }, h("img", { src: u, alt: t, ondblclick: () => c.classList.toggle("z") })), v = h("div", { className: "ov view" }, h("div", { className: "top" }, ib("back", "닫기", () => v.remove()), h("div", {}, t)), c);
   document.body.append(v);
 }
-function viewer(m) {
-  const c = h("div", { className: "c" }), v = h("div", { className: "ov view" }, h("div", { className: "top" }, ib("back", "닫기", () => v.remove()), h("div", {}, member(m.author)?.name || "", h("br"), h("small", {}, dayName(m.created_at) + " " + hm(m.created_at))),
-    ib("save", "저장", async () => { try { const ext = { "image/jpeg": "jpg", "image/gif": "gif", "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" }[m.meta.type] || "bin"; const file = `헌이네톡_${new Date(m.created_at).toLocaleDateString("sv")}_${m.id.slice(0, 4)}.${ext}`, u = await mediaUrl(m);
-      if (AN) { const b = new Uint8Array(await (await fetch(u)).arrayBuffer()), id = AN.saveOpen(file, m.meta.type); for (let i = 0; i < b.length; i += 393216) { let s = ""; for (let j = i; j < Math.min(b.length, i + 393216); j += 32768) s += String.fromCharCode(...b.subarray(j, Math.min(b.length, i + 393216, j + 32768))); AN.saveWrite(id, btoa(s)); } if (!AN.saveClose(id)) throw 0; toast("갤러리에 저장했어요."); }
-      else { const a = h("a", { href: u, download: file }); document.body.append(a); a.click(); a.remove(); } } catch { toast("저장하지 못했어요."); } })), c);
+function viewer(m, at = 0) {
+  const al = album(m), n = al?.length || 1, no = h("small", {}), c = h("div", { className: "c" }), v = h("div", { className: "ov view" }, h("div", { className: "top" }, ib("back", "닫기", () => v.remove()), h("div", {}, member(m.author)?.name || "", h("br"), no),
+    ib("save", "저장", () => al ? sheet(item("image", "이 사진만 저장", () => save(m, at)), item("save", `사진 ${n}장 모두 저장`, () => save(m))) : save(m))), c);
   document.body.append(v);
-  const L = h("div", {}, "불러오는 중…"); c.append(L); mediaUrl(m).then(u => { L.remove();
-    if (m.kind === "image") c.append(h("img", { src: u, alt: "", ondblclick: () => c.classList.toggle("z") }));
-    else c.append(h("video", { src: u, controls: true, autoplay: true, playsInline: true, onerror: () => toast("이 폰에서 재생되지 않는 동영상이에요. 저장해서 봐 주세요.") }));
-  }).catch(e => { if (/not.?found/i.test(e?.message || "")) L.textContent = "저장공간을 비우느라 지워진 " + (m.kind === "video" ? "동영상" : "사진") + "이에요."; else toast("불러오지 못했어요. 인터넷 연결을 확인해 주세요."); });
+  const show = () => {
+    const now = at, L = h("div", {}, "불러오는 중…"); no.textContent = (al ? `${at + 1} / ${n} · ` : "") + dayName(m.created_at) + " " + hm(m.created_at); c.classList.remove("z"); c.replaceChildren(L);
+    mediaUrl(m, at).then(u => { if (now !== at) return; L.remove();
+      if (m.kind === "image") c.append(h("img", { src: u, alt: "", draggable: false, ondblclick: () => c.classList.toggle("z") }));
+      else c.append(h("video", { src: u, controls: true, autoplay: true, playsInline: true, onerror: () => toast("이 폰에서 재생되지 않는 동영상이에요. 저장해서 봐 주세요.") }));
+    }).catch(e => { if (/not.?found/i.test(e?.message || "")) L.textContent = "저장공간을 비우느라 지워진 " + (m.kind === "video" ? "동영상" : "사진") + "이에요."; else toast("불러오지 못했어요. 인터넷 연결을 확인해 주세요."); });
+  };
+  if (al) { // 옆으로 밀거나 화살표로 넘긴다
+    const go = d => { const x = Math.max(0, Math.min(n - 1, at + d)); if (x !== at) { at = x; show(); arrows(); } }, L = ib("back", "이전 사진", () => go(-1), "prevp"), R = ib("back", "다음 사진", () => go(1), "nextp"), arrows = () => { L.hidden = at === 0; R.hidden = at === n - 1; }; v.append(L, R); arrows();
+    let x, y, id; c.onpointerdown = e => { if (id != null) { id = "two"; return; } id = e.pointerId; x = e.clientX; y = e.clientY; }; c.onpointercancel = () => { id = null; }; c.onpointerup = e => { const ok = id === e.pointerId, dx = e.clientX - x, dy = e.clientY - y; id = null; if (ok && !c.classList.contains("z") && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1); };
+  }
+  show();
 }
 
 /* ---------- 메뉴 ---------- */
@@ -428,11 +465,12 @@ function msgMenu(m) {
   if (m.kind === "call") return sheet(m.author === S.me.id && item("trash", "삭제", () => askDel(m), true), item("phone", "전화 걸기", () => { const o = m.chat !== FAMILY ? other(m.chat)?.id : m.author === S.me.id ? m.meta.to : m.meta.to === S.me.id ? m.author : null; o && member(o) ? Call.start(dm(o)) : callMenu(); }));
   if (m.state === "fail") return sheet(item("send", "다시 보내기", () => resend(m)), item("trash", "지우기", () => drop(m.id), true));
   sheet(
-    m.author === S.me.id && m.body && item("pen", "수정", () => startEdit(m)),
+    m.author === S.me.id && capOf(m) && item("pen", "수정", () => startEdit(m)),
     m.author === S.me.id && item("trash", "삭제", () => askDel(m), true),
     item("reply", "답장", () => { if (S.edit) endEdit(); S.reply = m; replyBar(); $("#msg").focus(); }),
     m.chat === FAMILY && m.author !== S.me.id && member(m.author) && item("user", "멘션", () => mention(member(m.author).name)),
-    m.body && item("copy", "복사", () => navigator.clipboard.writeText(m.body).then(() => toast("복사했어요."))));
+    (m.kind === "image" || m.kind === "video") && item("save", album(m) ? `사진 ${album(m).length}장 모두 저장` : "저장", () => save(m)),
+    capOf(m) && item("copy", "복사", () => navigator.clipboard.writeText(m.body).then(() => toast("복사했어요."))));
 }
 function ask(t, p, ok, go) { sheet(h("h2", {}, t), h("p", {}, p), h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn red", onclick: () => { $(".sheetbg").remove(); go(); } }, ok))); }
 function startEdit(m) { S.reply = null; S.edit = m; replyBar(); const b = $("#msg"); b.value = m.body; grow(); b.focus(); b.selectionStart = b.selectionEnd = b.value.length; }
@@ -472,7 +510,18 @@ function preview(files) {
   sheet(h("h2", {}, files.length > 1 ? `${files.length}개 보내기` : files[0].type.startsWith("image") ? "사진 보내기" : "동영상 보내기"),
     h("div", { className: "prev" }, ...files.map((f, i) => f.type.startsWith("image") ? h("img", { src: urls[i], alt: "" }) : h("video", { src: urls[i] + "#t=0.1", muted: true, playsInline: true, preload: "metadata" }))), cap,
     h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn", onclick: () => { $(".sheetbg").remove(); go(); } }, "보내기")));
-  async function go() { for (let i = 0; i < files.length; i++) { const f = files[i], kind = f.type.startsWith("image") ? "image" : "video"; const m = draft(kind, chat, { file: f, local: urls[i], body: i ? "" : cap.value.trim() }); try { await probe(m); } catch { toast("열 수 없는 파일이에요: " + f.name); continue; } put(m); await push(m); } }
+  async function go() {
+    const say = cap.value.trim(), all = files.map((f, i) => ({ f, u: urls[i] })), pics = all.filter(x => x.f.type.startsWith("image")), jobs = [];
+    // 사진 여러 장은 서른 장까지 한 묶음, 동영상은 하나씩
+    if (pics.length > 1) for (let i = 0; i < pics.length; i += ALBUM) { const g = pics.slice(i, i + ALBUM); jobs.push(g.length > 1 ? { g } : g[0]); } else jobs.push(...pics); jobs.push(...all.filter(x => !pics.includes(x)));
+    if (pics.length > 3) toast("사진을 준비하고 있어요.");
+    for (let i = 0; i < jobs.length; i++) {
+      const x = jobs[i], body = i ? "" : say; let m;
+      if (x.g) { m = draft("image", chat, { file: x.g[0].f, body }); await probeAlbum(m, x.g); if (!m.blobs.length) continue; if (m.blobs.length === 1) { m.blob = m.blobs[0]; m.local = m.locals[0]; delete m.meta.album; m.blobs = m.locals = null; } else m.body ||= `사진 ${m.blobs.length}장`; }
+      else { m = draft(x.f.type.startsWith("image") ? "image" : "video", chat, { file: x.f, local: x.u, body }); try { await probe(m); } catch { toast("열 수 없는 파일이에요: " + x.f.name); continue; } }
+      put(m); await push(m);
+    }
+  }
 }
 const fail = t => Object.assign(new Error(t), { user: true });
 function shrink(src, w, hh, max, q) { const k = Math.min(1, max / Math.max(w, hh)), c = h("canvas", { width: Math.round(w * k), height: Math.round(hh * k) }), g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height); return q ? new Promise(r => c.toBlob(r, "image/jpeg", q)) : c.toDataURL("image/jpeg", .55); }
@@ -488,23 +537,28 @@ async function probe(m) {
     m.meta = { w: v.videoWidth, h: v.videoHeight, dur: isFinite(v.duration) ? Math.round(v.duration) : 0, thumb: shrink(v, v.videoWidth, v.videoHeight, 240) };
   }
 }
+async function probeAlbum(m, g) {
+  m.blobs = []; m.locals = []; const album = [];
+  for (const { f, u } of g) try { const t = { kind: "image", local: u, file: f }; await probe(t); if (t.blob.size > PART) { toast(BIG("image")); continue; } m.blobs.push(t.blob); m.locals.push(u); album.push([t.meta.w, t.meta.h, f.type === "image/gif" ? 1 : 0]); } catch { toast("열 수 없는 파일이에요: " + f.name); }
+  m.meta = { w: album[0]?.[0], h: album[0]?.[1], album };
+}
 function progress(m, p) { m.pct = p; const e = document.getElementById("p-" + m.id); if (e) e.textContent = p; }
-const PART = 40 * 1048576, BIG = k => k === "video" ? "100MB 이하 영상만 업로드 가능해요." : "100MB 이하 사진만 업로드 가능해요.";
-const partPath = (path, i) => i ? path + "." + i : path, partsOf = m => Math.min(9, Math.max(1, +m.meta?.parts || 1)), partAad = (m, i) => "file|" + aad(m) + (partsOf(m) > 1 ? "|" + i : ""); // 조각마다 순서를 함께 잠근다
+const ALBUM = 30, PART = 40 * 1048576, BIG = k => k === "video" ? "100MB 이하 영상만 업로드 가능해요." : "100MB 이하 사진만 업로드 가능해요.";
+const partPath = (path, i) => i ? path + "." + i : path, album = m => { const a = m.meta?.album; return m.kind === "image" && Array.isArray(a) && a.length > 1 ? a.slice(0, ALBUM) : null; }, partsOf = m => album(m)?.length || Math.min(9, Math.max(1, +m.meta?.parts || 1)), partAad = (m, i) => "file|" + aad(m) + (partsOf(m) > 1 ? "|" + i : ""); // 조각마다 순서를 함께 잠근다
 async function uploadMedia(m) {
-  if (m.path) return; const blob = m.blob || m.file, type = "application/octet-stream";
-  if (blob.size > MAX) throw fail(BIG(m.kind));
+  if (m.path) return; const blob = m.blob || m.file, type = "application/octet-stream", size = m.blobs ? m.blobs.reduce((a, b) => a + b.size, 0) : blob.size;
+  if (!m.blobs && size > MAX) throw fail(BIG(m.kind));
   // 무료 서버는 파일 하나를 50MB 까지만 받아서, 크면 나눠 올리고 볼 때 합친다
-  const n = Math.max(1, Math.ceil(blob.size / PART)), path = `${m.chat}/${m.id}`; m.meta.type = blob.type.split(";")[0]; m.meta.size = blob.size; if (n > 1) m.meta.parts = n;
-  if (blob.size > 5 * 1048576) await sb.functions.invoke("clean", { body: { need: blob.size } }).catch(() => { }); // 자리가 모자라면 먼저 오래된 것부터 비운다
+  const n = m.blobs?.length || Math.max(1, Math.ceil(size / PART)), path = `${m.chat}/${m.id}`; let done = 0; m.meta.type = m.blobs ? "image/jpeg" : blob.type.split(";")[0]; m.meta.size = size; if (n > 1 && !m.blobs) m.meta.parts = n;
+  if (size > 5 * 1048576) await sb.functions.invoke("clean", { body: { need: size } }).catch(() => { }); // 자리가 모자라면 먼저 오래된 것부터 비운다
   for (let i = 0; i < n; i++) {
-    const enc = await Crypt.sealFile(m.chat, n > 1 ? blob.slice(i * PART, (i + 1) * PART) : blob, partAad(m, i)), { data: { session } } = await sb.auth.getSession();
+    const one = m.blobs ? m.blobs[i] : n > 1 ? blob.slice(i * PART, (i + 1) * PART) : blob, enc = await Crypt.sealFile(m.chat, one, partAad(m, i)), { data: { session } } = await sb.auth.getSession();
     await new Promise((ok, no) => { // 진행률을 보이려고 직접 올린다
       const x = new XMLHttpRequest(); x.open("POST", `${cfg.url}/storage/v1/object/media/${partPath(path, i)}`);
       x.setRequestHeader("Authorization", "Bearer " + session.access_token); x.setRequestHeader("apikey", cfg.key); x.setRequestHeader("Content-Type", type); x.setRequestHeader("cache-control", "max-age=31536000"); x.setRequestHeader("x-upsert", "false");
-      x.upload.onprogress = e => progress(m, Math.min(100, Math.round((i * PART + e.loaded) / blob.size * 100)) + "%");
+      x.upload.onprogress = e => progress(m, Math.min(100, Math.round((done + e.loaded) / size * 100)) + "%");
       x.onload = () => x.status < 300 || /Duplicate|already exists/i.test(x.responseText) ? ok() : no(fail(/exceed|quota|large/i.test(x.responseText) ? "저장공간이나 용량 한도를 넘었어요." : "보내지 못했어요.")); x.onerror = () => no(new Error("net")); x.send(enc);
-    });
+    }); done += one.size;
   }
   m.path = path;
 }

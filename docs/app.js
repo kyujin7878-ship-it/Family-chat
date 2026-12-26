@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.52";
+const VERSION = "1.53";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -231,7 +231,7 @@ function profile(m) {
 }
 function familyList(L) {
   const row = m => { const a = avatar(null, m); a.classList.add("lamp", m.id === S.me.id || online(m.id) ? "on" : "off"); return h("button", { className: "row fam", onclick: () => profile(m) }, a, h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : typingText(dm(m.id)) || (Call.active(dm(m.id)) ? "음성통화 중" : online(m.id) ? "접속 중" : "")))); };
-  // 늘 아빠·엄마·오빠·동생 순서로. 아직 안 들어온 가족도 자리를 보여 준다
+  // 늘 아빠·엄마·규진·효정 순서로. 아직 안 들어온 가족도 자리를 보여 준다
   const all = cfg.family.map((name, i) => S.members.find(m => m.login === loginId(i)) || { id: "", name, login: loginId(i) });
   const wait = m => { const a = avatar(null, m); a.classList.add("lamp", "off"); return h("div", { className: "row fam wait" }, a, h("div", { className: "mid" }, h("b", {}, m.name))); };
   L.replaceChildren(...all.map(m => m.id ? row(m) : wait(m)));
@@ -334,7 +334,7 @@ function renderMsgs() {
 }
 const span = s => { const H = Math.floor(s / 3600), M = Math.floor(s % 3600 / 60); return s < 60 ? s + "초" : (H ? H + "시간" + (M ? " " : "") : "") + (M ? M + "분" : ""); };
 function arrow() { const d = document.createElement("i"); d.className = "arw"; d.setAttribute("role", "img"); d.setAttribute("aria-label", "에서"); d.innerHTML = '<svg viewBox="0 3 52 26"><path d="M3 19c5-6 10-6 14-1s9 5 13 0 8-5 16-2"/><path d="M40.500 9.500l6.500 6.700-8.500 3.800"/></svg>'; return d; }
-function callNote(m) { // 오빠 → 동생 보이스톡 30분
+function callNote(m) { // 규진 → 효정 보이스톡 30분
   const to = m.meta.to ? member(m.meta.to)?.name || "나간 가족" : m.chat === FAMILY ? "모두" : member(m.chat.split("_").find(i => i !== m.author))?.name || "나간 가족";
   return h("div", { className: "bub" }, h("div", { className: "cn" }, h("b", {}, member(m.author)?.name || "나간 가족"), arrow(), h("b", {}, to)), h("div", { className: "cd" }, icon("phone"), "보이스톡 " + (m.meta.dur ? span(m.meta.dur) : "부재중")));
 }
@@ -744,7 +744,7 @@ function viewPage() {
     const n = h("b", {}, V.fs + "pt"), r = h("input", { type: "range", min: "13", max: "24", step: "1", value: String(V.fs), "aria-label": "글자크기", oninput: () => { setV("fs", +r.value); n.textContent = V.fs + "pt"; fs.querySelector("small").textContent = V.fs + "pt"; } });
     sheet(h("h2", {}, "글자크기 ", n), h("div", { className: "fsz" }, h("div", { className: "bub" }, "이 크기로 보여요"), r, h("button", { className: "btn flat", onclick: () => { r.value = "16"; r.dispatchEvent(new Event("input")); } }, "기본 크기로")));
   });
-  const bg = h("button", { className: "opt", onclick: () => !S.me.owner ? toast("배경은 오빠만 바꿀 수 있어요.") : sheet(h("h2", {}, "배경화면"), h("p", {}, "가족 모두의 화면이 함께 바뀌어요."), item("image", "사진 고르기", () => { const f = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { f.remove(); if (f.files[0]) Bg.set(f.files[0]); } }); document.body.append(f); f.click(); }), Bg.cur?.startsWith("bg-") && item("home", "처음 그림으로 되돌리기", () => Bg.clear())) },
+  const bg = h("button", { className: "opt", onclick: () => !S.me.owner ? toast("배경은 규진만 바꿀 수 있어요.") : sheet(h("h2", {}, "배경화면"), h("p", {}, "가족 모두의 화면이 함께 바뀌어요."), item("image", "사진 고르기", () => { const f = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { f.remove(); if (f.files[0]) Bg.set(f.files[0]); } }); document.body.append(f); f.click(); }), Bg.cur?.startsWith("bg-") && item("home", "처음 그림으로 되돌리기", () => Bg.clear())) },
     h("div", { className: "t" }, "배경화면", h("div", { className: "sub" }, h("i", { className: "thumb" }), "사진")));
   const dot = h("i", { className: "dot", style: { background: V.color } }), col = h("button", { className: "opt", onclick: () => sheet(h("h2", {}, "알림 색상"), h("div", { className: "pal" }, ...["#c43d75", "#1f7ebd", "#d9434a", "#d0661a", "#2f8f55", "#17868f", "#7a5fd0", "#5d6b78"].map((c, i) => h("button", { style: { background: c }, "aria-label": ["핑크", "하늘", "빨강", "주황", "초록", "청록", "보라", "회색"][i], onclick: () => { $(".sheetbg").remove(); setV("color", c); dot.style.background = c; } }, V.color === c ? icon("one") : "")))) }, h("div", { className: "t" }, "알림 색상", h("div", { className: "sub" }, dot)));
   page("화면", P); P.append(fs, bg, sw("화면 배치 자동 맞춤", "화면이 넓으면 가족 목록과 채팅창을 나란히 보여 줘요", V.auto, v => setV("auto", v)), col, sw("눈 오는 효과", null, Snow.on(), v => Snow.set(v)));

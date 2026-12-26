@@ -187,10 +187,11 @@ select.in{appearance:none;background:url("data:image/svg+xml,%3Csvg xmlns='http:
 /* 카톡처럼 깔끔하게: 흰빛 유리 한 장, 얇은 그림자, 테두리 없는 말풍선 */
 .photo .side header,.photo .room header,.photo .tabs,.photo .foot{background:#ffe4eff2;box-shadow:0 1px 14px #b2326a1a}
 header h1{letter-spacing:-.02em}
-.side .list{padding:10px}.side .row.fam{margin:0;width:100%;border:0;border-radius:0;background:#fff1f7eb;padding:11px 14px;box-shadow:none}.side .row.fam:first-child{border-radius:22px 22px 0 0;padding-top:15px}.side .row.fam:last-child{border-radius:0 0 22px 22px;padding-bottom:15px}.side .row.fam:active{background:#ffe6f0}
+.side .list{padding:10px}.side .row.fam{margin:0;width:100%;border:0;border-radius:0;background:#fff1f799;padding:11px 14px;box-shadow:none}.side .row.fam:first-child{border-radius:22px 22px 0 0;padding-top:15px}.side .row.fam:last-child{border-radius:0 0 22px 22px;padding-bottom:15px}.side .row.fam:active{background:#ffe6f0}
 .side .row.fam .av{width:50px;height:50px}.mot{flex:none;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(13px*var(--z,1));color:#b2326a;background:#ffe3ee;border-radius:14px;padding:5px 12px}
 .bub{border:0;border-radius:18px;background:#fff;box-shadow:0 1px 5px #5c244024}.me .bub{background:#ffb3d1}
 .photo .nm,.photo .mt{background:#3a152673;padding:2px 7px;color:#fff}.photo .mt em{color:#ffd3e4}.photo .nm{margin-left:4px}
 .day{background:#3a152666}.fld{background:#fff;border:0;box-shadow:inset 0 0 0 1px #ffd0e1}.cg.no,.cb.r{background:#f0557a}.sheet,.note{background:#fffafcf2}.badge,.tabs em{background:#ef4f86}
 .av{background-image:linear-gradient(150deg,#ffffff59,#fff0 65%);box-shadow:0 1px 4px #5c244026}
 .avv{display:grid;justify-items:center;gap:4px;flex:none;width:54px}.ver{font-size:calc(11px*var(--z,1));line-height:1.25;text-align:center;color:#8a5f70;white-space:nowrap}.ver.new{color:#c43d75}.side .row.fam,.side .row.fam:first-child,.side .row.fam:last-child{padding-top:6px;padding-bottom:6px}.side .row.fam:first-child{padding-top:10px}.side .row.fam:last-child{padding-bottom:9px}.side .row.fam .av{width:44px;height:44px;font-size:18px}
+.photo .side .row.fam{text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff}.photo .side .row.fam .av,.photo .side .row.fam .mot{text-shadow:none}.photo .side .row.fam p,.photo .side .ver{color:#5c2f43}.photo .side .ver.new{color:#b02060}

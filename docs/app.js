@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.62";
+const VERSION = "1.63";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -403,7 +403,7 @@ function viewer(m) {
   const L = h("div", {}, "불러오는 중…"); c.append(L); mediaUrl(m).then(u => { L.remove();
     if (m.kind === "image") c.append(h("img", { src: u, alt: "", ondblclick: () => c.classList.toggle("z") }));
     else c.append(h("video", { src: u, controls: true, autoplay: true, playsInline: true, onerror: () => toast("이 폰에서 재생되지 않는 동영상이에요. 저장해서 봐 주세요.") }));
-  }).catch(e => { if (m.kind === "video" && /not.?found/i.test(e?.message || "")) L.textContent = "저장공간을 비우느라 지워진 동영상이에요."; else toast("불러오지 못했어요. 인터넷 연결을 확인해 주세요."); });
+  }).catch(e => { if (/not.?found/i.test(e?.message || "")) L.textContent = "저장공간을 비우느라 지워진 " + (m.kind === "video" ? "동영상" : "사진") + "이에요."; else toast("불러오지 못했어요. 인터넷 연결을 확인해 주세요."); });
 }
 
 /* ---------- 메뉴 ---------- */
@@ -453,7 +453,7 @@ async function push(m) {
     if (error && error.code !== "23505") throw error;
     if (data) merge(m.chat, await dec([data])); else syncSoon();
     fn("push", { id: m.id }).catch(() => { });
-    if (m.file) sb.functions.invoke("clean", { body: {} }).catch(() => { }); // 저장공간이 차면 오래된 동영상부터 비운다
+    if (m.file) sb.functions.invoke("clean", { body: {} }).catch(() => { }); // 저장공간이 차면 채팅의 오래된 사진·동영상부터 비운다. 프로필과 배경은 지우지 않는다
   } catch (e) { m.state = "fail"; if (e.user) toast(e.message); }
   renderMsgs(); renderList();
 }
@@ -757,7 +757,7 @@ async function mediaPage() {
   const P = h("div", { className: "body lined" }), sw = (k, t, s) => h("label", { className: "opt" }, h("div", { className: "t" }, t, h("small", {}, s)), h("input", { type: "checkbox", className: "sw", role: "switch", checked: V[k], onchange: e => setV(k, e.target.checked) }));
   const store = h("div", { className: "opt" }, h("div", { className: "t" }, "저장공간", h("small", {}, "확인 중…")));
   page("미디어", P); P.append(sw("play", "내부 플레이어로 자동 재생", "채팅창에서 동영상이 소리 없이 바로 재생돼요. 누르면 크게, 소리와 함께 나와요"), sw("hq", "사진 고화질로 보내기", "끄면 용량을 줄여서 보내요"), store);
-  const { data } = await sb.rpc("storage_used"); store.replaceChildren(h("div", { className: "t" }, "저장공간", h("small", {}, data == null ? "확인하지 못했어요." : `1GB 중 ${(data / 1048576).toFixed(0)}MB 사용 · 차면 오래된 동영상부터 지워요`), h("div", { className: "meter" }, h("i", { style: { width: Math.min(100, (data || 0) / 10737418.24) + "%" } }))));
+  const { data } = await sb.rpc("storage_used"); store.replaceChildren(h("div", { className: "t" }, "저장공간", h("small", {}, data == null ? "확인하지 못했어요." : `1GB 중 ${(data / 1048576).toFixed(0)}MB 사용 · 차면 채팅의 오래된 사진·동영상부터 지워요. 프로필과 배경은 안 지워요`), h("div", { className: "meter" }, h("i", { style: { width: Math.min(100, (data || 0) / 10737418.24) + "%" } }))));
 }
 function edit(t, v, type, save) { const i = h("input", { className: "in", type, value: v, id: "edit" }), go = async () => { if (!i.value.trim()) return; try { await save(i.value.trim()); $(".sheetbg")?.remove(); } catch (e) { toast(e.message); } }; sheet(h("h2", {}, t), i, h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn", onclick: go }, "저장"))); i.onkeydown = e => e.key === "Enter" && go(); i.focus(); }
 async function newPw(login, v) { if (v.length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요."); return Crypt.password(login, v); }

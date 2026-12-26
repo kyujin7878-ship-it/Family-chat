@@ -1,4 +1,4 @@
-// 저장공간이 900MB 를 넘으면 오래된 동영상부터 800MB 아래로 비운다. 로그인 확인은 아래에서 직접 한다
+// 저장공간이 900MB 를 넘으면 채팅의 오래된 사진·동영상부터 800MB 아래로 비운다. 로그인 확인은 아래에서 직접 한다
 import { createClient } from "npm:@supabase/supabase-js@2";
 const env = (k: string) => Deno.env.get(k) || "";
 const secret = () => { try { const o = JSON.parse(env("SUPABASE_SECRET_KEYS")); return o.default || Object.values(o)[0]; } catch { return ""; } };

@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.63";
+const VERSION = "1.64";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -757,7 +757,7 @@ async function mediaPage() {
   const P = h("div", { className: "body lined" }), sw = (k, t, s) => h("label", { className: "opt" }, h("div", { className: "t" }, t, h("small", {}, s)), h("input", { type: "checkbox", className: "sw", role: "switch", checked: V[k], onchange: e => setV(k, e.target.checked) }));
   const store = h("div", { className: "opt" }, h("div", { className: "t" }, "저장공간", h("small", {}, "확인 중…")));
   page("미디어", P); P.append(sw("play", "내부 플레이어로 자동 재생", "채팅창에서 동영상이 소리 없이 바로 재생돼요. 누르면 크게, 소리와 함께 나와요"), sw("hq", "사진 고화질로 보내기", "끄면 용량을 줄여서 보내요"), store);
-  const { data } = await sb.rpc("storage_used"); store.replaceChildren(h("div", { className: "t" }, "저장공간", h("small", {}, data == null ? "확인하지 못했어요." : `1GB 중 ${(data / 1048576).toFixed(0)}MB 사용 · 차면 채팅의 오래된 사진·동영상부터 지워요. 프로필과 배경은 안 지워요`), h("div", { className: "meter" }, h("i", { style: { width: Math.min(100, (data || 0) / 10737418.24) + "%" } }))));
+  const { data } = await sb.rpc("storage_used"); store.replaceChildren(h("div", { className: "t" }, "저장공간", h("small", {}, data == null ? "확인하지 못했어요." : `1GB 중 ${(data / 1048576).toFixed(0)}MB 사용 · 95%가 차면 채팅의 가장 오래된 사진·동영상부터 지워요`), h("div", { className: "meter" }, h("i", { style: { width: Math.min(100, (data || 0) / 10737418.24) + "%" } }))));
 }
 function edit(t, v, type, save) { const i = h("input", { className: "in", type, value: v, id: "edit" }), go = async () => { if (!i.value.trim()) return; try { await save(i.value.trim()); $(".sheetbg")?.remove(); } catch (e) { toast(e.message); } }; sheet(h("h2", {}, t), i, h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn", onclick: go }, "저장"))); i.onkeydown = e => e.key === "Enter" && go(); i.focus(); }
 async function newPw(login, v) { if (v.length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요."); return Crypt.password(login, v); }

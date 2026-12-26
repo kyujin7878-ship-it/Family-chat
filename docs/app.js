@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.67";
+const VERSION = "1.68";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -234,8 +234,8 @@ function whoPage(m) { // 가족 이름을 누르면: 프로필 사진, 배경, �
       h("div", { className: "ctl" }, h("button", { onclick: () => me ? Pics.menu() : Call.start(dm(m.id)) }, h("span", { className: "cb" }, icon(me ? "pen" : "phone")), me ? "프로필 편집" : "음성통화"))));
   old ? old.replaceWith(o) : document.body.append(o);
 }
-// 프로필 사진 아래의 버전. 최신이면 핑크 숫자만, 아니면 회색 숫자와 "업데이트 전". 버전을 알리지 않던 예전 앱은 숫자를 모른다
-const verTag = m => { const v = m.id === S.me.id ? VERSION : m.ver, n = x => +String(x).split(".")[1] || 0, ok = v && n(v) >= Math.max(n(VERSION), ...S.members.map(x => n(x.ver))); return h("small", { className: "ver" + (ok ? " new" : "") }, v && "v" + v, v && !ok && h("br"), !ok && "업데이트 전"); };
+// 프로필 사진 아래의 버전. 최신이면 핑크, 아니면 회색 숫자. 버전을 알리지 않던 예전 앱은 숫자를 몰라 "업데이트 전"
+const verTag = m => { const v = m.id === S.me.id ? VERSION : m.ver, n = x => +String(x).split(".")[1] || 0, ok = v && n(v) >= Math.max(n(VERSION), ...S.members.map(x => n(x.ver))); return h("small", { className: "ver" + (ok ? " new" : "") }, v ? "v" + v : "업데이트 전"); };
 function familyList(L) {
   const row = m => { const a = avatar(null, m); a.classList.add("lamp", m.id === S.me.id || online(m.id) ? "on" : "off"); return h("button", { className: "row fam", onclick: () => profile(m) }, h("div", { className: "avv" }, a, verTag(m)), h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : typingText(dm(m.id)) || (Call.active(dm(m.id)) ? "음성통화 중" : online(m.id) ? "접속 중" : ""))), Pics.val.get("st-" + m.id) && h("span", { className: "mot" }, Pics.val.get("st-" + m.id))); };
   // 늘 아빠·엄마·규진·효정 순서로. 아직 안 들어온 가족도 자리를 보여 준다

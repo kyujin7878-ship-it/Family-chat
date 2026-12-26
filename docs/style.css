@@ -193,4 +193,4 @@ header h1{letter-spacing:-.02em}
 .photo .nm,.photo .mt{background:#3a152673;padding:2px 7px;color:#fff}.photo .mt em{color:#ffd3e4}.photo .nm{margin-left:4px}
 .day{background:#3a152666}.fld{background:#fff;border:0;box-shadow:inset 0 0 0 1px #ffd0e1}.cg.no,.cb.r{background:#f0557a}.sheet,.note{background:#fffafcf2}.badge,.tabs em{background:#ef4f86}
 .av{background-image:linear-gradient(150deg,#ffffff59,#fff0 65%);box-shadow:0 1px 4px #5c244026}
-.avv{display:grid;justify-items:center;gap:5px;flex:none;width:54px}.ver{font-size:calc(11px*var(--z,1));line-height:1;color:#9b7887;white-space:nowrap}.ver.new{color:#c43d75}.side .row.fam{padding-top:9px;padding-bottom:9px}
+.avv{display:grid;justify-items:center;gap:4px;flex:none;width:54px}.ver{font-size:calc(11px*var(--z,1));line-height:1.25;text-align:center;color:#8a5f70;white-space:nowrap}.ver.new{color:#c43d75}.side .row.fam,.side .row.fam:first-child,.side .row.fam:last-child{padding-top:6px;padding-bottom:6px}.side .row.fam:first-child{padding-top:10px}.side .row.fam:last-child{padding-bottom:9px}.side .row.fam .av{width:44px;height:44px;font-size:18px}

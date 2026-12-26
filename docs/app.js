@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.59";
+const VERSION = "1.60";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -233,7 +233,7 @@ function whoPage(m) { // 가족 이름을 누르면: 프로필 사진, 배경, �
   old ? old.replaceWith(o) : document.body.append(o);
 }
 function familyList(L) {
-  const row = m => { const a = avatar(null, m); a.classList.add("lamp", m.id === S.me.id || online(m.id) ? "on" : "off"); return h("button", { className: "row fam", onclick: () => profile(m) }, a, h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : typingText(dm(m.id)) || (Call.active(dm(m.id)) ? "음성통화 중" : online(m.id) ? "접속 중" : "")))); };
+  const row = m => { const a = avatar(null, m); a.classList.add("lamp", m.id === S.me.id || online(m.id) ? "on" : "off"); return h("button", { className: "row fam", onclick: () => profile(m) }, a, h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : typingText(dm(m.id)) || (Call.active(dm(m.id)) ? "음성통화 중" : online(m.id) ? "접속 중" : ""))), Pics.val.get("st-" + m.id) && h("span", { className: "mot" }, Pics.val.get("st-" + m.id))); };
   // 늘 아빠·엄마·규진·효정 순서로. 아직 안 들어온 가족도 자리를 보여 준다
   const all = cfg.family.map((name, i) => S.members.find(m => m.login === loginId(i)) || { id: "", name, login: loginId(i) });
   const wait = m => { const a = avatar(null, m); a.classList.add("lamp", "off"); return h("div", { className: "row fam wait" }, a, h("div", { className: "mid" }, h("b", {}, m.name))); };
@@ -774,7 +774,7 @@ const Pics = {
   put(k, n, v) { // 이미 화면에 있는 사진도 바로 바꾼다
     const old = this.val.get(k), uid = k.slice(3); if (n) { this.cur.set(k, n); this.val.set(k, v); } else { this.cur.delete(k); this.val.delete(k); } ls.set("a-prof", JSON.stringify(Object.fromEntries(this.cur)));
     if (k.startsWith("av")) for (const a of document.querySelectorAll(`.av[data-u="${uid}"]`)) { a.querySelector(".pf")?.remove(); if (n) a.append(h("img", { className: "pf", src: v, alt: "" })); }
-    if ($(".pro")?.dataset.u === uid && member(uid)) whoPage(member(uid)); if (/^blob:/.test(old || "")) setTimeout(() => URL.revokeObjectURL(old), 5000);
+    if ($(".pro")?.dataset.u === uid && member(uid)) whoPage(member(uid)); if (k.startsWith("st")) renderList(); if (/^blob:/.test(old || "")) setTimeout(() => URL.revokeObjectURL(old), 5000);
   },
   async load() {
     if (this.busy) return; this.busy = true;
@@ -856,7 +856,7 @@ const Snow = {
     const N = Math.min(70, Math.round(W * H / 9000)), F = Array.from({ length: N }, () => { const z = Math.random(); return { x: Math.random() * W, y: Math.random() * H, r: 1.2 + z * 2.6, v: 14 + z * 30, a: Math.random() * 6.3, w: 5 + Math.random() * 12, o: .35 + z * .5 }; });
     const step = t => {
       this.raf = requestAnimationFrame(step); if (document.hidden || t - last < 33) return; const dt = Math.min(.1, (t - last) / 1000); last = t; g.clearRect(0, 0, W, H);
-      const dark = matchMedia("(prefers-color-scheme:dark)").matches || !!$(".phone,.view");
+      const dark = !!$(".phone,.view,.pro") || document.body.classList.contains("photo") && !$(".set,.gate,#intro");
       for (const f of F) { f.y += f.v * dt; f.a += dt; if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; } const x = f.x + Math.sin(f.a) * f.w; g.fillStyle = dark ? "#fff" : "#f3b0c8"; g.globalAlpha = f.o * .3; g.beginPath(); g.arc(x, f.y, f.r * 1.9, 0, 6.3); g.fill(); g.globalAlpha = f.o; g.beginPath(); g.arc(x, f.y, f.r, 0, 6.3); g.fill(); }
     }; this.raf = requestAnimationFrame(step);
   },

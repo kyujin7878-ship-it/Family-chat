@@ -1,5 +1,5 @@
-:root{color-scheme:light dark;--blue:#c43d75;--head:light-dark(#fff4f8,#2a1720);--hink:light-dark(#43202f,#fbecf2);--bg:light-dark(#fffafc,#1c1016);--ink:light-dark(#2f1c25,#f8ecf1);--dim:light-dark(#866b77,#b79ba7);--line:light-dark(#f3d9e3,#432a36);--sel:light-dark(#fde8f0,#40222f);--wall:light-dark(#fbe3ec,#170c12);--in:light-dark(#fff,#33202a);--out:light-dark(#f9bcd3,#8a3157);--tick:light-dark(#c43d75,#f7b2cc);--link:light-dark(#ab2f62,#f9b4ce);--red:light-dark(#c8323c,#f0777d);--green:#3f9d6d;
---glass:light-dark(#fff8fbad,#2b1621a6);--edge:light-dark(#ffffffb8,#ffffff1f);--blur:blur(18px) saturate(1.5)}
+:root{color-scheme:light only;/* 폰이 다크 모드여도 늘 밝은 핑크 */--blue:#c43d75;--head:light-dark(#fff4f8,#2a1720);--hink:light-dark(#43202f,#fbecf2);--bg:light-dark(#fff3f8,#1c1016);--ink:light-dark(#2f1c25,#f8ecf1);--dim:light-dark(#8a5f70,#b79ba7);--line:light-dark(#f3d9e3,#432a36);--sel:light-dark(#fde8f0,#40222f);--wall:light-dark(#ffe0ec,#170c12);--in:light-dark(#fff,#33202a);--out:light-dark(#f9bcd3,#8a3157);--tick:light-dark(#c43d75,#f7b2cc);--link:light-dark(#ab2f62,#f9b4ce);--red:light-dark(#c8323c,#f0777d);--green:#3f9d6d;
+--glass:light-dark(#fff0f6c7,#2b1621a6);--edge:light-dark(#ffffffb8,#ffffff1f);--blur:blur(18px) saturate(1.5)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
 @font-face{font-family:Jua;src:url(font.woff2) format("woff2");font-display:swap}
@@ -141,7 +141,7 @@ select.in{appearance:none;background:url("data:image/svg+xml,%3Csvg xmlns='http:
 .ph video{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.ph.live .play{display:none}
 .sheet>button.cl{min-height:64px;gap:14px}.cl .av{width:44px;height:44px;font-size:18px;flex:none}.cl .t{flex:1}.cl small{display:block;color:var(--dim);font-size:calc(14px*var(--z,1))}.cl.off .t{opacity:.55}.cg{width:42px;height:42px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;flex:none}.cl.off .cg{background:var(--dim);opacity:.5}
 /* 투명 유리 */
-#app{background:radial-gradient(90% 55% at 85% 0,light-dark(#ffcfe0,#5a2340),transparent),radial-gradient(90% 60% at 0 100%,light-dark(#fbd8ea,#45183a),transparent),var(--bg)}
+#app{background:radial-gradient(90% 55% at 85% 0,light-dark(#ffb9d4,#5a2340),transparent),radial-gradient(90% 60% at 0 100%,light-dark(#ffc9e0,#45183a),transparent),var(--bg)}
 .side,.room,.wall,.pick{background:none}
 .side header,.room header,.tabs,.foot{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
 .side header,.room header{border-bottom:1px solid var(--edge);box-shadow:0 4px 18px light-dark(#c43d7514,#0003)}
@@ -151,11 +151,11 @@ select.in{appearance:none;background:url("data:image/svg+xml,%3Csvg xmlns='http:
 .row:active,.row.sel{background:light-dark(#ffe3edcc,#ffffff24)}
 .av{background-image:linear-gradient(150deg,#ffffff4d,#fff0 60%)}.av.four{background-image:none}
 .bub{background:light-dark(#ffffffd1,#3a2430d1);border:1px solid var(--edge);box-shadow:0 2px 10px light-dark(#a8386714,#0003)}
-.me .bub{background:linear-gradient(150deg,light-dark(#fbc9dbe0,#a03f6cd9),light-dark(#f3a3c2e0,#7b2a4fd9))}
-.btn:not(.flat,.red,.g),.bar .send,.upd i{background:linear-gradient(145deg,#dd6b97,#b2326a);box-shadow:0 4px 14px #b2326a4d,inset 0 1px 0 #ffffff59}
+.me .bub{background:linear-gradient(150deg,light-dark(#ffc4dbeb,#a03f6cd9),light-dark(#ff9fc4eb,#7b2a4fd9))}
+.btn:not(.flat,.red,.g),.bar .send,.upd i{background:linear-gradient(145deg,#f47fac,#d63f7e);box-shadow:0 4px 14px #b2326a4d,inset 0 1px 0 #ffffff59}
 .sheet,.note{background:light-dark(#fffafcd9,#26141dd9);-webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-filter:blur(26px) saturate(1.5);border:1px solid var(--edge)}
 .sheet{border-radius:26px 26px 0 0;border-bottom:0}.sheetbg{background:light-dark(#4a1a3040,#0007)}
-.set{background:radial-gradient(90% 45% at 90% 0,light-dark(#ffd3e3,#51203a),transparent),radial-gradient(80% 45% at 0 100%,light-dark(#fbdceb,#3b1531),transparent),var(--bg)}
+.set{background:radial-gradient(90% 45% at 90% 0,light-dark(#ffbdd6,#51203a),transparent),radial-gradient(80% 45% at 0 100%,light-dark(#ffcfe3,#3b1531),transparent),var(--bg)}
 .set header{background:var(--glass);border-bottom-color:var(--edge)}
 .in,select.in{background-color:light-dark(#ffffff99,#ffffff12)}.fld{border:1px solid var(--edge)}
 .cb{border:1px solid #ffffff40}.down{background:light-dark(#ffffffcc,#33202acc)}
@@ -180,3 +180,12 @@ select.in{appearance:none;background:url("data:image/svg+xml,%3Csvg xmlns='http:
 .pro header,:root .pro header .ib{background:none;border:0;color:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
 .who3{display:grid;justify-items:center;text-align:center;gap:6px;padding:0 24px calc(env(safe-area-inset-bottom) + 34px);text-shadow:0 1px 6px #0009}.who3 .av{width:108px;height:108px;font-size:44px;margin-bottom:8px;box-shadow:0 4px 18px #0006;text-shadow:none}.who3 b{font-size:calc(26px*var(--z,1));font-weight:400}.who3 p{margin:0;font-size:calc(17px*var(--z,1));overflow-wrap:anywhere;max-width:320px}.who3 .ctl{margin-top:24px}.who3 .ctl button{font-size:calc(14px*var(--z,1))}
 .edrow{display:flex;align-items:center}.edrow .it{flex:1;display:flex;align-items:center;gap:18px;min-height:52px;padding:0 22px;text-align:left}.edrow .del{color:var(--red);min-height:48px;padding:0 18px}
+/* 카톡처럼 깔끔하게: 흰빛 유리 한 장, 얇은 그림자, 테두리 없는 말풍선 */
+.photo .side header,.photo .room header,.photo .tabs,.photo .foot{background:#ffe4eff2;box-shadow:0 1px 14px #b2326a1a}
+header h1{letter-spacing:-.02em}
+.side .list{padding:10px}.side .row.fam{margin:0;width:100%;border:0;border-radius:0;background:#fff1f7eb;padding:11px 14px;box-shadow:none}.side .row.fam:first-child{border-radius:22px 22px 0 0;padding-top:15px}.side .row.fam:last-child{border-radius:0 0 22px 22px;padding-bottom:15px}.side .row.fam:active{background:#ffe6f0}
+.side .row.fam .av{width:50px;height:50px}.mot{flex:none;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(13px*var(--z,1));color:#b2326a;background:#ffe3ee;border-radius:14px;padding:5px 12px}
+.bub{border:0;border-radius:18px;background:#fff;box-shadow:0 1px 5px #5c244024}.me .bub{background:#ffb3d1}
+.photo .nm,.photo .mt{background:#3a152673;padding:2px 7px;color:#fff}.photo .mt em{color:#ffd3e4}.photo .nm{margin-left:4px}
+.day{background:#3a152666}.fld{background:#fff;border:0;box-shadow:inset 0 0 0 1px #ffd0e1}.cg.no,.cb.r{background:#f0557a}.sheet,.note{background:#fffafcf2}.badge,.tabs em{background:#ef4f86}
+.av{background-image:linear-gradient(150deg,#ffffff59,#fff0 65%);box-shadow:0 1px 4px #5c244026}

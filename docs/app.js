@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.58";
+const VERSION = "1.59";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -743,7 +743,7 @@ function viewPage() {
     const n = h("b", {}, V.fs + "pt"), r = h("input", { type: "range", min: "13", max: "24", step: "1", value: String(V.fs), "aria-label": "글자크기", oninput: () => { setV("fs", +r.value); n.textContent = V.fs + "pt"; fs.querySelector("small").textContent = V.fs + "pt"; } });
     sheet(h("h2", {}, "글자크기 ", n), h("div", { className: "fsz" }, h("div", { className: "bub" }, "이 크기로 보여요"), r, h("button", { className: "btn flat", onclick: () => { r.value = "16"; r.dispatchEvent(new Event("input")); } }, "기본 크기로")));
   });
-  const bg = h("button", { className: "opt", onclick: () => !S.me.owner ? toast("배경은 규진만 바꿀 수 있어요.") : sheet(h("h2", {}, "배경화면"), h("p", {}, "가족 모두의 화면이 함께 바뀌어요."), item("image", "사진 고르기", () => { const f = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { f.remove(); if (f.files[0]) Bg.set(f.files[0]); } }); document.body.append(f); f.click(); }), Bg.cur?.startsWith("bg-") && item("home", "처음 그림으로 되돌리기", () => Bg.clear())) },
+  const bg = h("button", { className: "opt", onclick: () => sheet(h("h2", {}, "배경화면"), h("p", {}, "가족 모두의 화면이 함께 바뀌어요."), item("image", "사진 고르기", () => { const f = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { f.remove(); if (f.files[0]) Bg.set(f.files[0]); } }); document.body.append(f); f.click(); }), Bg.cur?.startsWith("bg-") && item("home", "처음 그림으로 되돌리기", () => Bg.clear())) },
     h("div", { className: "t" }, "배경화면", h("div", { className: "sub" }, h("i", { className: "thumb" }), "사진")));
   const dot = h("i", { className: "dot", style: { background: V.color } }), col = h("button", { className: "opt", onclick: () => sheet(h("h2", {}, "알림 색상"), h("div", { className: "pal" }, ...["#c43d75", "#1f7ebd", "#d9434a", "#d0661a", "#2f8f55", "#17868f", "#7a5fd0", "#5d6b78"].map((c, i) => h("button", { style: { background: c }, "aria-label": ["핑크", "하늘", "빨강", "주황", "초록", "청록", "보라", "회색"][i], onclick: () => { $(".sheetbg").remove(); setV("color", c); dot.style.background = c; } }, V.color === c ? icon("one") : "")))) }, h("div", { className: "t" }, "알림 색상", h("div", { className: "sub" }, dot)));
   page("화면", P); P.append(fs, bg, sw("화면 배치 자동 맞춤", "화면이 넓으면 가족 목록과 채팅창을 나란히 보여 줘요", V.auto, v => setV("auto", v)), col, sw("눈 오는 효과", null, Snow.on(), v => Snow.set(v)));
@@ -816,7 +816,7 @@ const Bg = { // 암호화해서 비공개 저장소에 둔다. 공개된 앱 파
   async open(n) {
     if (n === this.cur) return; const key = "https://media.local/family/" + n; let c, enc; try { c = await caches.open("a-media"); enc = await (await c.match(key))?.blob(); } catch { }
     if (!enc) { const { data, error } = await this.box().download(FAMILY + "/" + n); if (error) throw error; enc = data; try { await c?.put(key, new Response(enc)); } catch { } }
-    const b = await Crypt.openFile(FAMILY, enc, "bg|" + n, "image/jpeg"); this.show(URL.createObjectURL(b)); this.cur = n; ls.set("a-bg", n); this.native(n, b).catch(() => { });
+    const b = await Crypt.openFile(FAMILY, enc, "bg|" + n, "image/jpeg"); if (b.size < 50) { await this.base(); ls.set("a-bg", null); return; } /* 처음 그림으로 되돌렸다는 표시 */ this.show(URL.createObjectURL(b)); this.cur = n; ls.set("a-bg", n); this.native(n, b).catch(() => { });
   },
   async base() { // 기본 그림. 파일은 잠겨 있고, 여는 열쇠는 로그인한 가족만 서버에서 받는다
     if (this.cur === "base") return; const url = "https://media.local/bg-1"; let c, enc, k = ls.get("a-bgk"); try { c = await caches.open("a-media"); enc = await (await c.match(url))?.arrayBuffer(); } catch { }
@@ -836,7 +836,13 @@ const Bg = { // 암호화해서 비공개 저장소에 둔다. 공개된 앱 파
       await this.open(n); if (old.length) await this.box().remove(old.map(x => FAMILY + "/" + x)); toast("배경을 바꿨어요.");
     } catch { toast("배경을 바꾸지 못했어요. 다시 시도해 주세요."); }
   },
-  async clear() { try { const old = await this.names(); if (old.length) { const { error } = await this.box().remove(old.map(x => FAMILY + "/" + x)); if (error) throw error; } await this.load(); toast("처음 그림으로 되돌렸어요."); } catch { toast("되돌리지 못했어요."); } },
+  async clear() { // 다른 가족이 올린 사진은 지울 수 없으므로, 남아 있으면 되돌렸다는 표시를 새로 올린다
+    try {
+      const old = await this.names(); if (old.length) await this.box().remove(old.map(x => FAMILY + "/" + x));
+      if ((await this.names()).length) { const n = "bg-" + Date.now(), { error } = await this.box().upload(FAMILY + "/" + n, await Crypt.sealFile(FAMILY, new Blob(["base"]), "bg|" + n), { contentType: "application/octet-stream" }); if (error) throw error; }
+      await this.load(); if (this.cur !== "base") throw 0; toast("처음 그림으로 되돌렸어요.");
+    } catch { toast("되돌리지 못했어요."); }
+  },
 };
 
 /* ---------- 눈 오는 효과 ---------- */

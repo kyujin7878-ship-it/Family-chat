@@ -51,6 +51,10 @@ public class MainActivity extends Activity {
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> c, FileChooserParams p) {
                 if (pick != null) pick.onReceiveValue(null); pick = c;
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"}).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                if (Build.VERSION.SDK_INT >= 33) { // 파일 창 대신 갤러리처럼 사진이 바로 보이는 화면
+                    i = new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES); String t = String.join(",", p.getAcceptTypes()); if (!t.contains("video")) i.setType("image/*");
+                    if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, Math.min(30, android.provider.MediaStore.getPickImagesMaxLimit()));
+                }
                 try { startActivityForResult(i, 3); } catch (ActivityNotFoundException e) { pick = null; return false; } return true;
             }
         });
@@ -60,7 +64,7 @@ public class MainActivity extends Activity {
         web.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><style>:root{color-scheme:light dark}body{font:17px sans-serif;text-align:center;padding-top:40vh;color:#7d95a5;background:light-dark(#f3faff,#13283a)}</style>" + t, "text/html", "utf-8", null);
         web.postDelayed(() -> { if (me == this) web.loadUrl(BuildConfig.HOME); }, 6000);
     }
-    private void bars() { boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; int c = dark ? 0xFF451D2E : 0xFFFFE3ED; Window w = getWindow(); w.setStatusBarColor(c); w.setNavigationBarColor(c); w.getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); web.setBackgroundColor(c); }
+    private void bars() { boolean dark = false; /* 늘 밝은 핑크 */ int c = dark ? 0xFF451D2E : 0xFFFFE3ED; Window w = getWindow(); w.setStatusBarColor(c); w.setNavigationBarColor(c); w.getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); web.setBackgroundColor(c); }
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); bars(); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); String h = hash(i); if (h.isEmpty()) return; if (h.startsWith("answer-")) Ring.stop(this, null); js("location.hash='" + h + "'"); }
     @Override protected void onResume() { super.onResume(); App.visible = true; web.onResume(); js("window.onNative&&onNative()"); NotificationManagerCompat.from(this).cancel("update", 1); }

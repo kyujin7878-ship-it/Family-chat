@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.61";
+const VERSION = "1.62";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -226,9 +226,10 @@ function typingText(chat) { const t = S.typing.get(chat); return t && Date.now()
 const open1 = c => { if (S.chat) location.replace("#" + c); else location.hash = c; };
 function profile(m) { location.hash = "who-" + m.id; }
 function whoPage(m) { // 가족 이름을 누르면: 프로필 사진, 배경, 한마디. 내 것만 고칠 수 있다
-  const me = m.id === S.me.id, bg = Pics.val.get("pb-" + m.id), st = Pics.val.get("st-" + m.id), old = $(".pro");
-  const o = h("div", { className: "ov pro", "data-u": m.id, style: bg ? { backgroundImage: `url("${bg}")` } : { backgroundColor: color(m) } }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; })),
-    h("div", { className: "who3" }, avatar(null, m), h("b", {}, m.name), st && h("p", {}, st),
+  const me = m.id === S.me.id, bg = Pics.val.get("pb-" + m.id), st = Pics.val.get("st-" + m.id), old = $(".pro"), pic = Pics.val.get("av-" + m.id), a = avatar(null, m);
+  if (pic) { a.setAttribute("role", "button"); a.setAttribute("aria-label", "프로필 사진 크게 보기"); a.onclick = () => bigPic(m.name + " 프로필 사진", pic); }
+  const o = h("div", { className: "ov pro", "data-u": m.id, style: bg ? { backgroundImage: `url("${bg}")` } : { backgroundColor: color(m) }, onclick: e => { if (bg && !e.target.closest("button,.av,b,p")) bigPic(m.name + " 배경", bg); } }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; })),
+    h("div", { className: "who3" }, a, h("b", {}, m.name), st && h("p", {}, st),
       h("div", { className: "ctl" }, h("button", { onclick: () => me ? Pics.menu() : Call.start(dm(m.id)) }, h("span", { className: "cb" }, icon(me ? "pen" : "phone")), me ? "프로필 편집" : "음성통화"))));
   old ? old.replaceWith(o) : document.body.append(o);
 }
@@ -388,6 +389,10 @@ function photo(m) {
   if (m.state === "sending") box.append(h("span", { className: "play", id: "p-" + m.id }, m.pct || "0%"));
   else if (m.kind === "video") box.append(h("span", { className: "play" }, icon("play")), m.meta.dur ? h("span", { className: "dur" }, mmss(+m.meta.dur)) : "");
   return box;
+}
+function bigPic(t, u) { // 자르지 않은 원래 비율 그대로. 두 번 누르면 확대
+  const c = h("div", { className: "c" }, h("img", { src: u, alt: t, ondblclick: () => c.classList.toggle("z") })), v = h("div", { className: "ov view" }, h("div", { className: "top" }, ib("back", "닫기", () => v.remove()), h("div", {}, t)), c);
+  document.body.append(v);
 }
 function viewer(m) {
   const c = h("div", { className: "c" }), v = h("div", { className: "ov view" }, h("div", { className: "top" }, ib("back", "닫기", () => v.remove()), h("div", {}, member(m.author)?.name || "", h("br"), h("small", {}, dayName(m.created_at) + " " + hm(m.created_at))),
@@ -797,8 +802,8 @@ const Pics = {
   },
   async photo(t, file) {
     try {
-      toast("사진을 올리고 있어요."); const u = URL.createObjectURL(file), img = h("img", { src: u }); await img.decode(); const w = img.naturalWidth, H = img.naturalHeight; let b;
-      if (t === "pb") b = await shrink(img, w, H, 1920, .84); else { const k = Math.min(w, H), z = Math.min(512, k), c = h("canvas", { width: z, height: z }), g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, z, z); g.imageSmoothingQuality = "high"; g.drawImage(img, (w - k) / 2, (H - k) / 2, k, k, 0, 0, z, z); b = await new Promise(r => c.toBlob(r, "image/jpeg", .88)); }
+      toast("사진을 올리고 있어요."); const u = URL.createObjectURL(file), img = h("img", { src: u }); await img.decode(); const w = img.naturalWidth, H = img.naturalHeight;
+      const b = await shrink(img, w, H, t === "pb" ? 1920 : 1440, .86); // 자르지 않고 둔다. 동그라미 안에서는 가운데만 보인다
       URL.revokeObjectURL(u); await this.set(t, b); toast(t === "pb" ? "배경을 바꿨어요." : "프로필 사진을 바꿨어요.");
     } catch { toast("사진을 바꾸지 못했어요. 다시 시도해 주세요."); }
   },

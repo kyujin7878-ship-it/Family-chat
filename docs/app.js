@@ -1,7 +1,7 @@
 "use strict";
-const VERSION = "1.64";
+const VERSION = "1.65";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
-const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
+const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
 const cfg = window.A_CONFIG || {};
 
@@ -367,10 +367,13 @@ const mem = new Map();
 async function mediaUrl(m) { // 한 번 받은 파일은 암호문 그대로 폰에 두고 데이터를 아낀다
   if (mem.has(m.path)) return mem.get(m.path);
   const p = (async () => {
-    const key = "https://media.local/" + m.path; let c, enc; try { c = await caches.open("a-media"); const hit = await c.match(key); if (hit) enc = await hit.blob(); } catch { }
-    if (!enc) { const { data, error } = await sb.storage.from("media").download(m.path); if (error) throw error; enc = data; try { await c?.put(key, new Response(enc)); } catch { } }
-    const type = /^(image\/(jpeg|gif)|video\/[\w.-]+)$/.test(m.meta.type) ? m.meta.type : "application/octet-stream";
-    return URL.createObjectURL(await Crypt.openFile(m.chat, enc, "file|" + aad(m), type));
+    const type = /^(image\/(jpeg|gif)|video\/[\w.-]+)$/.test(m.meta.type) ? m.meta.type : "application/octet-stream", out = []; let c; try { c = await caches.open("a-media"); } catch { }
+    for (let i = 0; i < partsOf(m); i++) {
+      const at = partPath(m.path, i), key = "https://media.local/" + at; let enc; try { enc = await (await c.match(key))?.blob(); } catch { }
+      if (!enc) { const { data, error } = await sb.storage.from("media").download(at); if (error) throw error; enc = data; try { await c?.put(key, new Response(enc)); } catch { } }
+      out.push(await Crypt.openFile(m.chat, enc, partAad(m, i), type));
+    }
+    return URL.createObjectURL(out.length > 1 ? new Blob(out, { type }) : out[0]);
   })(); mem.set(m.path, p); p.catch(() => mem.delete(m.path)); return p;
 }
 function photo(m) {
@@ -414,7 +417,7 @@ function sheet(...kids) { $(".sheetbg")?.remove(); const o = h("div", { classNam
 const item = (i, t, on, red) => h("button", { className: "it" + (red ? " red" : ""), onclick: () => { $(".sheetbg")?.remove(); on(); } }, icon(i), t);
 function askDel(m) {
   ask(m.kind === "call" ? "전화 기록을 삭제할까요?" : "모두에게서 삭제할까요?", "가족 모두의 대화에서 사라지고 되돌릴 수 없어요.", "삭제", async () => {
-    const { data, error } = await sb.from("messages").delete().eq("id", m.id).select("id"); if (error || !data?.length) return toast("삭제하지 못했어요."); drop(m.id); if (m.path) sb.storage.from("media").remove([m.path]);
+    const { data, error } = await sb.from("messages").delete().eq("id", m.id).select("id"); if (error || !data?.length) return toast("삭제하지 못했어요."); drop(m.id); if (m.path) sb.storage.from("media").remove(Array.from({ length: partsOf(m) }, (_, i) => partPath(m.path, i)));
   });
 }
 function msgMenu(m) {
@@ -461,6 +464,7 @@ function resend(m) { m.state = "sending"; renderMsgs(); push(m); }
 
 function preview(files) {
   files = files.filter(f => /^(image|video)\//.test(f.type)); if (!files.length) return toast("사진과 동영상만 보낼 수 있어요.");
+  const big = files.filter(f => f.type.startsWith("video") && f.size > MAX); if (big.length) { files = files.filter(f => !big.includes(f)); sheet(h("h2", {}, "100MB 이하 영상만 업로드 가능해요"), h("p", {}, "고른 동영상은 " + big.map(f => Math.ceil(f.size / 1048576) + "MB").join(", ") + "예요. 휴대폰에서 짧게 자르거나 용량을 줄여서 다시 올려 주세요."), h("div", { className: "acts" }, h("button", { className: "btn", onclick: () => { $(".sheetbg").remove(); if (files.length) preview(files); } }, files.length ? "나머지만 보내기" : "확인"))); return; }
   const chat = S.chat, cap = h("input", { className: "in", id: "cap", placeholder: "설명 추가" }), urls = files.map(f => URL.createObjectURL(f));
   sheet(h("h2", {}, files.length > 1 ? `${files.length}개 보내기` : files[0].type.startsWith("image") ? "사진 보내기" : "동영상 보내기"),
     h("div", { className: "prev" }, ...files.map((f, i) => f.type.startsWith("image") ? h("img", { src: urls[i], alt: "" }) : h("video", { src: urls[i] + "#t=0.1", muted: true, playsInline: true, preload: "metadata" }))), cap,
@@ -482,39 +486,25 @@ async function probe(m) {
   }
 }
 function progress(m, p) { m.pct = p; const e = document.getElementById("p-" + m.id); if (e) e.textContent = p; }
+const PART = 40 * 1048576, BIG = k => k === "video" ? "100MB 이하 영상만 업로드 가능해요." : "100MB 이하 사진만 업로드 가능해요.";
+const partPath = (path, i) => i ? path + "." + i : path, partsOf = m => Math.min(9, Math.max(1, +m.meta?.parts || 1)), partAad = (m, i) => "file|" + aad(m) + (partsOf(m) > 1 ? "|" + i : ""); // 조각마다 순서를 함께 잠근다
 async function uploadMedia(m) {
-  if (m.path) return; let blob = m.blob || m.file;
-  if (m.kind === "video" && blob.size > 24 * 1048576) {
-    toast("동영상 용량을 줄이고 있어요. 앱을 켜 두세요.");
-    try { blob = await squeeze(m, blob); } catch (e) { if (blob.size > MAX) throw fail("동영상 용량을 줄이지 못했어요. 더 짧게 잘라 보내 주세요."); }
+  if (m.path) return; const blob = m.blob || m.file, type = "application/octet-stream";
+  if (blob.size > MAX) throw fail(BIG(m.kind));
+  // 무료 서버는 파일 하나를 50MB 까지만 받아서, 크면 나눠 올리고 볼 때 합친다
+  const n = Math.max(1, Math.ceil(blob.size / PART)), path = `${m.chat}/${m.id}`; m.meta.type = blob.type.split(";")[0]; m.meta.size = blob.size; if (n > 1) m.meta.parts = n;
+  if (blob.size > 5 * 1048576) await sb.functions.invoke("clean", { body: { need: blob.size } }).catch(() => { }); // 자리가 모자라면 먼저 오래된 것부터 비운다
+  for (let i = 0; i < n; i++) {
+    const enc = await Crypt.sealFile(m.chat, n > 1 ? blob.slice(i * PART, (i + 1) * PART) : blob, partAad(m, i)), { data: { session } } = await sb.auth.getSession();
+    await new Promise((ok, no) => { // 진행률을 보이려고 직접 올린다
+      const x = new XMLHttpRequest(); x.open("POST", `${cfg.url}/storage/v1/object/media/${partPath(path, i)}`);
+      x.setRequestHeader("Authorization", "Bearer " + session.access_token); x.setRequestHeader("apikey", cfg.key); x.setRequestHeader("Content-Type", type); x.setRequestHeader("cache-control", "max-age=31536000"); x.setRequestHeader("x-upsert", "false");
+      x.upload.onprogress = e => progress(m, Math.min(100, Math.round((i * PART + e.loaded) / blob.size * 100)) + "%");
+      x.onload = () => x.status < 300 || /Duplicate|already exists/i.test(x.responseText) ? ok() : no(fail(/exceed|quota|large/i.test(x.responseText) ? "저장공간이나 용량 한도를 넘었어요." : "보내지 못했어요.")); x.onerror = () => no(new Error("net")); x.send(enc);
+    });
   }
-  if (blob.size > MAX - 1024) throw fail("동영상이 너무 길어요. 나눠서 보내 주세요.");
-  m.meta.type = blob.type.split(";")[0]; m.meta.size = blob.size; const type = "application/octet-stream"; blob = await Crypt.sealFile(m.chat, blob, "file|" + aad(m));
-  const path = `${m.chat}/${m.id}`, { data: { session } } = await sb.auth.getSession();
-  await new Promise((ok, no) => { // 진행률을 보이려고 직접 올린다
-    const x = new XMLHttpRequest(); x.open("POST", `${cfg.url}/storage/v1/object/media/${path}`);
-    x.setRequestHeader("Authorization", "Bearer " + session.access_token); x.setRequestHeader("apikey", cfg.key); x.setRequestHeader("Content-Type", type); x.setRequestHeader("cache-control", "max-age=31536000"); x.setRequestHeader("x-upsert", "false");
-    x.upload.onprogress = e => progress(m, Math.round(e.loaded / e.total * 100) + "%");
-    x.onload = () => x.status < 300 || /Duplicate|already exists/i.test(x.responseText) ? ok() : no(fail(/exceed|quota|large/i.test(x.responseText) ? "저장공간이나 용량 한도를 넘었어요." : "보내지 못했어요.")); x.onerror = () => no(new Error("net")); x.send(blob);
-  });
   m.path = path;
 }
-async function squeeze(m, file) { // 긴 동영상을 재생하면서 720p 로 다시 담는다
-  const type = ["video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/webm;codecs=vp8,opus", "video/webm"].find(t => window.MediaRecorder?.isTypeSupported(t)); if (!type) throw 0;
-  const v = h("video", { src: m.local, playsInline: true }); await new Promise((r, j) => { v.onloadeddata = r; v.onerror = j; });
-  const k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight)), even = n => Math.round(n * k / 2) * 2, c = h("canvas", { width: even(v.videoWidth), height: even(v.videoHeight) }), g = c.getContext("2d");
-  const rate = Math.min(1800000, MAX * .82 * 8 / v.duration - 96000); if (rate < 350000) throw fail("long");
-  const ac = new AudioContext(), dest = ac.createMediaStreamDestination(); ac.createMediaElementSource(v).connect(dest); await ac.resume();
-  const st = new MediaStream([...c.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]), rec = new MediaRecorder(st, { mimeType: type, videoBitsPerSecond: rate, audioBitsPerSecond: 96000 }), parts = [];
-  rec.ondataavailable = e => e.data.size && parts.push(e.data); const done = new Promise(r => rec.onstop = r);
-  const wl = await navigator.wakeLock?.request("screen").catch(() => null);
-  try {
-    g.drawImage(v, 0, 0, c.width, c.height); rec.start(1000); await v.play(); let last = 0, idle = Date.now();
-    while (!v.ended) { g.drawImage(v, 0, 0, c.width, c.height); progress(m, "줄임 " + Math.round(v.currentTime / v.duration * 100) + "%"); if (v.currentTime !== last) { last = v.currentTime; idle = Date.now(); } else { if (Date.now() - idle > 20000) throw 0; if (v.paused) v.play().catch(() => { }); } await wait(33); }
-  } finally { if (rec.state !== "inactive") rec.stop(); wl?.release(); }
-  await done; ac.close(); return new Blob(parts, { type: type.split(";")[0] });
-}
-
 /* ---------- 소리 ---------- */
 let AC; const audio = () => { try { AC ||= new AudioContext(); if (AC.state === "suspended") AC.resume(); } catch { } return AC; };
 addEventListener("pointerdown", audio, { passive: true });

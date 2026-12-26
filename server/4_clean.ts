@@ -13,7 +13,8 @@ Deno.serve(async (req) => {
     if (!u?.user) return out({ error: "다시 로그인해 주세요." });
     const { data: me } = await db.from("members").select("id").eq("id", u.user.id).maybeSingle();
     if (!me) return out({ error: "가족만 쓸 수 있어요." });
-    const { data, error } = await db.rpc("old_videos", { hi: FULL, lo: FULL });
+    const b = await req.json().catch(() => ({})), need = Math.min(101 * MB, Math.max(0, Math.floor(Number(b?.need)) || 0)), lim = FULL - need; // need: 이제 올릴 파일 크기
+    const { data, error } = await db.rpc("old_videos", { hi: lim, lo: lim });
     if (error) throw error;
     const names = (data || []) as string[];
     if (names.length) { const { error: e } = await db.storage.from("media").remove(names); if (e) throw e; }

@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.54";
+const VERSION = "1.55";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -719,9 +719,6 @@ function noticePage() {
   const pick = (k, t) => line(t, AN?.soundName ? AN.soundName(k) : AN ? "휴대폰 기본" : "기본 알림음", () => !AN ? toast("휴대폰 앱에서 고를 수 있어요.") : AN.pickSound ? AN.pickSound(k) : sheet(h("h2", {}, t + " 바꾸기"), h("p", {}, "새 앱에서는 여기에서 휴대폰 소리를 바로 고를 수 있어요. 새 앱을 받은 뒤 지금 앱을 지우고 설치해 주세요."), h("div", { className: "acts" }, h("button", { className: "btn", onclick: () => AN.openApk() }, "새 앱 받기"))), !N.sound);
   page("알림", P);
   P.append(row("푸시 알림", !on ? "꺼져 있어서 메시지 알림이 하나도 안 와요" : wait ? "새 앱을 설치해야 앱을 꺼도 알림이 와요" : "", on, async v => { if (v) await notifySetup(true); else { ls.set("a-push", "off"); await pushOff(); } route(); }),
-    on && !wait && AN ? line("알림 시험", "누르고 앱을 끄면 8초 뒤에 알림이 와요" + (AN.lastPush ? " · 마지막으로 받은 때: " + (+AN.lastPush() ? dayName(+AN.lastPush()) + " " + hm(+AN.lastPush()) : "아직 없음") : ""), async () => {
-      try { await notifySetup(false); const { data, error } = await sb.functions.invoke("pushtest", { body: {} }); if (error || data.error) throw 0; toast(data.phones ? "8초 뒤에 알림이 와요. 지금 앱을 꺼 보세요." : "이 폰이 아직 알림에 등록되지 않았어요. 앱을 껐다 켠 뒤 다시 해 주세요."); } catch { toast("시험하지 못했어요. 인터넷을 확인해 주세요."); }
-    }) : "",
     AN?.batteryOk && !AN.batteryOk() ? line("절전에서 빼기", "켜 두지 않으면 알림이 늦거나 안 올 수 있어요. 누르면 켜요", () => AN.askBattery()) : "",
     sw("sound", "소리"), pick("msg", "알림음"), sw("vib", "진동"), line("알림 미리보기", SHOW[N.show] + (N.popup ? "" : " · 팝업 안 띄움"), () => { location.hash = "notice-show"; }),
     h("h2", {}, "전화"), pick("call", "전화 벨소리"), AN?.needFullScreen() ? line("전체 화면으로 울리기", "꺼져 있어요. 누르면 켜요.", () => AN.askFullScreen()) : "");

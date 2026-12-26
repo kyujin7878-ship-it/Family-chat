@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.51";
+const VERSION = "1.52";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -598,7 +598,7 @@ const Call = {
   },
   decline() { const r = this.ringing; if (!r) return; this.dismissed.add(r.id); S.chans.get(r.chat).send({ type: "broadcast", event: "decline", payload: { call: r.id, uid: S.me.id } }); this.stopRing(); },
   declined(c, p) { if (p.uid === S.me.id) { this.dismissed.add(p.call); if (this.ringing?.id === p.call) this.stopRing(); } else if (this.cur?.id === p.call && c !== FAMILY && !this.cur.since) this.leave("지금 받을 수 없대요."); },
-  ring(c, p) {
+  ring(c, p) { window.introEnd?.(true);
     this.ringing = { chat: c, id: p.call.id }; const m = member(p.call.by) || member(p.uid);
     if (N.sound && AN?.playSound && !document.hidden) AN.playSound("call");
     const go = () => { if (AN && document.hidden) return; if (N.sound && !AN?.playSound) tone(660, 0, .35, .2), tone(830, .4, .35, .2), tone(660, .8, .35, .2); if (N.vib) navigator.vibrate?.([500, 250, 500]); }; go(); this.ringT = setInterval(go, 2200); this.ringEnd = setTimeout(() => { this.dismissed.add(p.call.id); this.stopRing(); }, Math.max(3000, 60000 - (Date.now() - p.call.at)));

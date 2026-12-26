@@ -14,9 +14,17 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="icon-512.png" as="image">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="intro" role="img" aria-label="도헌이톡"><img src="icon-512.png" alt=""><b><i>도</i><i>헌</i><i>이</i><i>톡</i></b></div>
+<script>
+// 시작 화면: 로고와 이름을 잠깐 보여 준다. 누르거나 전화가 오면 바로 사라지고, 알림을 눌러 열 때는 나오지 않는다
+window.introEnd = now => { const o = document.getElementById("intro"); if (!o) return; if (now) return o.remove(); o.classList.add("out"); setTimeout(() => o.remove(), 350); };
+if (location.hash.length > 1) introEnd(true); else { setTimeout(introEnd, 1900); document.getElementById("intro").onclick = () => introEnd(); }
+</script>
 <div id="app"></div>
 <audio id="sink" hidden></audio>
 <script src="config.js"></script>

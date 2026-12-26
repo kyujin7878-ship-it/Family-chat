@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.55";
+const VERSION = "1.56";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 50 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -602,11 +602,11 @@ const Call = {
     this.ringing = { chat: c, id: p.call.id }; const m = member(p.call.by) || member(p.uid);
     if (N.sound && AN?.playSound && !document.hidden) AN.playSound("call");
     const go = () => { if (AN && document.hidden) return; if (N.sound && !AN?.playSound) tone(660, 0, .35, .2), tone(830, .4, .35, .2), tone(660, .8, .35, .2); if (N.vib) navigator.vibrate?.([500, 250, 500]); }; go(); this.ringT = setInterval(go, 2200); this.ringEnd = setTimeout(() => { this.dismissed.add(p.call.id); this.stopRing(); }, Math.max(3000, 60000 - (Date.now() - p.call.at)));
-    $(".phone")?.remove(); document.body.append(h("div", { className: "ov phone", role: "dialog", "aria-label": "걸려 온 통화" }, h("div", { className: "t" }, callTitle(c, m?.id)), h("p", { className: "s" }, "음성통화"),
-      h("div", { className: "faces" }, ...(c === FAMILY ? S.members : [m]).map(x => { const a = avatar(null, x); if (c === FAMILY && x === m) a.classList.add("talk"); return h("div", { className: "face" }, a, c === FAMILY && x.name); })),
-      h("div", { className: "ctl" }, h("div", {}, h("button", { className: "cb r", "aria-label": "거절", onclick: () => this.decline() }, icon("phone")), "거절"), h("div", {}, h("button", { className: "cb g", "aria-label": "받기", onclick: () => this.join(c) }, icon("phone")), "받기"))));
+    // 큰 화면 대신 위쪽 작은 창으로만 알린다
+    $(".callin")?.remove(); $(".note")?.remove(); document.body.append(h("div", { className: "note callin", role: "alertdialog", "aria-label": "걸려 온 통화" }, avatar(null, m), h("div", {}, h("b", {}, callTitle(c, m?.id)), h("span", {}, "음성통화")),
+      h("button", { className: "cg no", "aria-label": "거절", onclick: () => this.decline() }, icon("phone")), h("button", { className: "cg", "aria-label": "받기", onclick: () => this.join(c) }, icon("phone"))));
   },
-  stopRing() { if (!this.ringing) return; AN?.stopRing(); AN?.stopSound?.(); clearInterval(this.ringT); clearTimeout(this.ringEnd); this.ringing = null; navigator.vibrate?.(0); if (!this.cur) $(".phone")?.remove(); },
+  stopRing() { if (!this.ringing) return; AN?.stopRing(); AN?.stopSound?.(); clearInterval(this.ringT); clearTimeout(this.ringEnd); this.ringing = null; navigator.vibrate?.(0); $(".callin")?.remove(); },
   show(on) { this.open = on; $(".phone")?.remove(); if (on) document.body.append(h("div", { className: "ov phone", role: "dialog", "aria-label": "통화" })); this.sig = ""; this.draw(); },
   draw() {
     const k = this.cur; if (!k) return; const ppl = this.peers(k.chat, k.id), time = k.since ? mmss((Date.now() - k.since) / 1000) : ppl.length ? "연결 중…" : "거는 중…";
@@ -648,10 +648,10 @@ function muteMenu(c) {
 }
 let bannerT;
 function banner(m) { // 앱을 보는 중에 다른 방에서 온 메시지
-  if (document.hidden || $(".phone")) return; const a = member(m.author); $(".note")?.remove();
-  document.body.append(h("button", { className: "note", role: "status", onclick: () => { $(".note")?.remove(); goChat(m.chat); } }, N.show === "none" ? h("img", { className: "av", src: "icon-192.png", alt: "" }) : avatar(null, a),
+  if (document.hidden || $(".phone,.callin")) return; const a = member(m.author); $(".note")?.remove();
+  document.body.append(h("button", { className: "note", role: "status", onclick: () => { $(".note:not(.callin)")?.remove(); goChat(m.chat); } }, N.show === "none" ? h("img", { className: "av", src: "icon-192.png", alt: "" }) : avatar(null, a),
     h("div", {}, h("b", {}, N.show === "none" ? "헌이네톡" : m.chat === FAMILY ? "헌이네톡방" : a?.name || ""), h("span", {}, N.show === "none" ? "새 메시지" : (m.chat === FAMILY ? (a?.name || "") + ": " : "") + (N.show === "all" ? summary(m) : callsMe(m) ? "나를 불렀어요" : "새 메시지")))));
-  clearTimeout(bannerT); bannerT = setTimeout(() => $(".note")?.remove(), 4500);
+  clearTimeout(bannerT); bannerT = setTimeout(() => $(".note:not(.callin)")?.remove(), 4500);
 }
 function goChat(c) { if (S.chat || location.hash) location.replace("#" + c); else location.hash = c; }
 const b64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), c => c.charCodeAt(0));
@@ -721,7 +721,7 @@ function noticePage() {
   P.append(row("푸시 알림", !on ? "꺼져 있어서 메시지 알림이 하나도 안 와요" : wait ? "새 앱을 설치해야 앱을 꺼도 알림이 와요" : "", on, async v => { if (v) await notifySetup(true); else { ls.set("a-push", "off"); await pushOff(); } route(); }),
     AN?.batteryOk && !AN.batteryOk() ? line("절전에서 빼기", "켜 두지 않으면 알림이 늦거나 안 올 수 있어요. 누르면 켜요", () => AN.askBattery()) : "",
     sw("sound", "소리"), pick("msg", "알림음"), sw("vib", "진동"), line("알림 미리보기", SHOW[N.show] + (N.popup ? "" : " · 팝업 안 띄움"), () => { location.hash = "notice-show"; }),
-    h("h2", {}, "전화"), pick("call", "전화 벨소리"), AN?.needFullScreen() ? line("전체 화면으로 울리기", "꺼져 있어요. 누르면 켜요.", () => AN.askFullScreen()) : "");
+    h("h2", {}, "전화"), pick("call", "전화 벨소리"));
 }
 function showPage() { // 알림 미리보기: 내용과 팝업, 그리고 실제로 뜨는 모양
   const P = h("div", { className: "body lined" }), choose = (t, k, o) => sheet(h("h2", {}, t), ...o.map(([v, s]) => h("button", { className: "it", role: "radio", ariaChecked: String(N[k] === v), onclick: () => { $(".sheetbg").remove(); setN(k, v); route(); } }, h("i", { className: "rd" + (N[k] === v ? " on" : "") }), s)));
@@ -751,7 +751,7 @@ async function mediaPage() {
 }
 function edit(t, v, type, save) { const i = h("input", { className: "in", type, value: v, id: "edit" }), go = async () => { if (!i.value.trim()) return; try { await save(i.value.trim()); $(".sheetbg")?.remove(); } catch (e) { toast(e.message); } }; sheet(h("h2", {}, t), i, h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn", onclick: go }, "저장"))); i.onkeydown = e => e.key === "Enter" && go(); i.focus(); }
 async function newPw(login, v) { if (v.length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요."); return Crypt.password(login, v); }
-function manage(m) { sheet(h("h2", {}, m.name), item("gear", "비밀번호를 0000으로 되돌리기", async () => { try { await fn("resetpw", { uid: m.id, pw: await Crypt.password(m.login, FIRST) }); toast(m.name + "님의 비밀번호가 0000이 됐어요."); } catch (e) { toast(e.message); } }), item("trash", "내보내기", () => ask(m.name + "님을 내보낼까요?", "더는 로그인할 수 없어요. 보낸 메시지는 남아요.", "내보내기", async () => { try { await fn("remove", { uid: m.id }); await sync(); route(); } catch (e) { toast(e.message); } }), true)); }
+function manage(m) { sheet(h("h2", {}, m.name), item("trash", "내보내기", () => ask(m.name + "님을 내보낼까요?", "더는 로그인할 수 없어요. 보낸 메시지는 남아요.", "내보내기", async () => { try { await fn("remove", { uid: m.id }); await sync(); route(); } catch (e) { toast(e.message); } }), true)); }
 async function logout() { keep(null); await Call.leave(); await pushOff().catch(() => { }); try { await sb.from("members").update({ active: false }).eq("id", S.me.id); } catch { } await sb.auth.signOut({ scope: "local" }); try { await caches.delete("a-media"); } catch { } ls.set("a-bg", null); ls.set("a-bgk", null); ls.set("a-nbg", null); AN?.setBg?.(""); history.replaceState(null, "", "./"); location.reload(); }
 
 /* ---------- 가족 배경 사진 ---------- */

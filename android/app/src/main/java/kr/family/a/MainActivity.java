@@ -99,8 +99,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void setKey(String k) { App.prefs(MainActivity.this).edit().putString("key", k).apply(); }
         @JavascriptInterface public boolean notifyOn() { return NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled(); }
         @JavascriptInterface public void askNotify() { runOnUiThread(() -> { if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1); else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())); }); }
-        @JavascriptInterface public boolean needFullScreen() { return Build.VERSION.SDK_INT >= 34 && !getSystemService(NotificationManager.class).canUseFullScreenIntent(); }
-        @JavascriptInterface public void askFullScreen() { if (Build.VERSION.SDK_INT >= 34) runOnUiThread(() -> startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getPackageName())))); }
+        @JavascriptInterface public boolean needFullScreen() { return false; } // 예전 화면이 부르므로 남겨 둔다
         @JavascriptInterface public void callStart(String t) { runOnUiThread(() -> { inCall = true; setVolumeControlStream(AudioManager.STREAM_VOICE_CALL); try { startForegroundService(new Intent(MainActivity.this, CallService.class).putExtra("title", t)); } catch (RuntimeException e) { /* 화면이 꺼진 직후 */ } route(false); }); }
         @JavascriptInterface public void callEnd() { runOnUiThread(MainActivity.this::endCall); }
         @JavascriptInterface public void speaker(boolean on) { runOnUiThread(() -> route(on)); }

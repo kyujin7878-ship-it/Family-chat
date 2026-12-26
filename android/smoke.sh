@@ -5,7 +5,6 @@ adb root; sleep 3; adb wait-for-device
 adb install -r docs/A.apk || exit 1
 adb logcat -c; adb shell am start -W -n $P/.MainActivity; sleep 12; shot main
 adb shell cmd uimode night yes; sleep 9; shot dark; adb shell cmd uimode night no
-adb shell am start -n $P/.RingActivity --es chat family --es title "엄마님의\ 음성통화"; sleep 4; shot ring
 adb shell am start -a android.intent.action.VIEW -d "amessenger://join/ABCDEF1234"; sleep 8; shot join
 adb shell dumpsys notification | grep -E "NotificationChannel\{.*mId='(msg|call|live)[^']*'" | cut -c1-110 | sort -u | head
 adb shell am start -W -a android.intent.action.RINGTONE_PICKER >/dev/null; sleep 4; shot picker; adb shell input keyevent BACK

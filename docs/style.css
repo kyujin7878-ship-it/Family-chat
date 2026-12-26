@@ -173,3 +173,4 @@ select.in{appearance:none;background:url("data:image/svg+xml,%3Csvg xmlns='http:
 #intro i:nth-child(1){animation-delay:.45s}#intro i:nth-child(2){animation-delay:.58s}#intro i:nth-child(3){animation-delay:.71s}#intro i:nth-child(4){animation-delay:.84s}
 @keyframes inLogo{from{opacity:0;transform:scale(.4)}}
 @keyframes inChar{from{opacity:0;transform:translateY(26px) scale(.6)}}
+.callin{z-index:45;gap:10px;padding:12px 14px}.callin>div:nth-child(2){flex:1}.callin .av{flex:none}.callin .cg{width:46px;height:46px}

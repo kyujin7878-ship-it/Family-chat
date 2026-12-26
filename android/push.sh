@@ -22,10 +22,10 @@ J
 node send.js msg; sleep 12; adb shell cmd statusbar expand-notifications; sleep 3; shot push
 M=$(adb shell dumpsys notification --noredact | grep -c "NotificationRecord.*pkg=$P"); echo "MSG NOTI: $M"; adb shell cmd statusbar collapse
 node send.js call; sleep 10; shot call; C=$(adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -c "tag=call"); echo "CALL NOTI: $C"
+# 잠긴 화면에서도 큰 전화 화면이 뜨지 않아야 한다
+node send.js unring; sleep 6; adb shell input keyevent SLEEP; sleep 2; node send.js call; sleep 10; echo "LOCKED: $(adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -c "tag=call")"; adb shell input keyevent WAKEUP; sleep 2; shot locked
+echo "TOP: $(adb shell dumpsys activity activities | grep -m1 -i resumedactivity)"; adb shell wm dismiss-keyguard
 node send.js unring; sleep 8; U=$(adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -c "tag=call"); echo "AFTER UNRING: $U"
-# 전화 화면 뒤의 사진. 진짜 가족 사진 대신 시험용 그림을 쓴다
-convert -size 756x1344 gradient:skyblue-orange -fill white -draw "circle 378,800 378,640" t.jpg; adb push t.jpg /data/local/tmp/ring.jpg >/dev/null; OWN=$(adb shell stat -c %U:%G /data/data/$P/files 2>/dev/null || adb shell stat -c %U:%G /data/data/$P); adb shell "mkdir -p /data/data/$P/files; cp /data/local/tmp/ring.jpg /data/data/$P/files/ring.jpg; chown -R $OWN /data/data/$P/files; restorecon -R /data/data/$P/files"
-adb shell am start -n $P/.RingActivity --es chat family --es title "엄마님의\ 음성통화"; sleep 4; shot ringphoto
 adb shell cat /data/data/$P/shared_prefs/a.xml | grep -o 'lastpush" value="[0-9]*'
 adb logcat -d | grep -E "FATAL|AndroidRuntime| A  *:|UnifiedPush|EmbeddedDistrib" | tail -20
 [ "$M" -ge 1 ] && [ "$C" -ge 1 ] && [ "$U" = 0 ]

@@ -26,6 +26,11 @@ adb shell appops set $P USE_FULL_SCREEN_INTENT deny; node send.js call; sleep 10
 node send.js unring; sleep 6; adb shell appops set $P USE_FULL_SCREEN_INTENT allow; adb shell input keyevent SLEEP; sleep 2; node send.js call; sleep 10; L=$(adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -c "tag=call"); echo "LOCKED: $L"; adb shell input keyevent WAKEUP; sleep 2; shot locked
 echo "TOP: $(adb shell dumpsys activity activities | grep -m1 -i resumedactivity)"; adb shell wm dismiss-keyguard
 node send.js unring; sleep 8; U=$(adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -c "tag=call"); echo "AFTER UNRING: $U"
+# 갤러리에서 공유: 목록에 나오고, 받은 사진을 앱이 읽을 수 있어야 한다
+adb shell mkdir -p /sdcard/Pictures; adb shell screencap -p /sdcard/Pictures/t.png; adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null; sleep 4
+I=$(adb shell content query --uri content://media/external/images/media --projection _id | tail -1 | grep -o '_id=[0-9]*' | cut -d= -f2)
+for m in image/jpeg image/heic video/mp4; do echo "SHARE $m: $(adb shell cmd package query-activities --brief -a android.intent.action.SEND_MULTIPLE -t $m | grep -c $P)"; done
+adb logcat -c; adb shell am start -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM content://media/external/images/media/$I --grant-read-uri-permission -n $P/.MainActivity; sleep 2; shot share; H=$(adb logcat -d -s share | grep -c "got 1"); echo "SHARE GOT: $H id=$I"; adb logcat -d -s share | tail -5
 adb shell cat /data/data/$P/shared_prefs/a.xml | grep -o 'lastpush" value="[0-9]*'
 adb logcat -d | grep -E "FATAL|AndroidRuntime| A  *:|UnifiedPush|EmbeddedDistrib" | tail -20
-[ "$M" -ge 1 ] && [ "$C" -ge 1 ] && [ "$L" -ge 1 ] && [ "$U" = 0 ]
+[ "$M" -ge 1 ] && [ "$C" -ge 1 ] && [ "$L" -ge 1 ] && [ "$U" = 0 ] && [ "$H" = 1 ]

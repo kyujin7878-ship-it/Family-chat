@@ -21,6 +21,7 @@ import java.util.*;
 public class MainActivity extends Activity {
     private static MainActivity me; private WebView web; private ValueCallback<Uri[]> pick; private PermissionRequest mic; private boolean inCall; private Ringtone tune;
     private final Map<Integer, Object[]> saves = new HashMap<>(); private int saveId;
+    private List<Uri> shared = new ArrayList<>(); private InputStream reading; // 다른 앱에서 공유받은 사진과 동영상
 
     static void js(String s) { new Handler(Looper.getMainLooper()).post(() -> { if (me != null) me.web.evaluateJavascript(s, null); }); }
 
@@ -31,6 +32,16 @@ public class MainActivity extends Activity {
         String h = i == null ? null : i.getStringExtra("hash"); Uri u = i == null ? null : i.getData();
         if (h == null && u != null && "amessenger".equals(u.getScheme()) && u.getLastPathSegment() != null) h = "join-" + u.getLastPathSegment();
         return h != null && h.matches("[A-Za-z0-9_.\\-]{1,160}") ? h : "";
+    }
+
+    private boolean takeShare(Intent i) {
+        if (i == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false; String a = i.getAction(); List<Uri> l = new ArrayList<>();
+        try {
+            if (Intent.ACTION_SEND.equals(a)) { Uri u = i.getParcelableExtra(Intent.EXTRA_STREAM); if (u != null) l.add(u); }
+            else if (Intent.ACTION_SEND_MULTIPLE.equals(a)) { List<Uri> m = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM); if (m != null) for (Uri u : m) if (u != null) l.add(u); }
+        } catch (RuntimeException e) { return false; } // 엉뚱한 값을 넣어 보낸 앱
+        l.removeIf(u -> !"content".equals(u.getScheme()) || String.valueOf(u.getAuthority()).startsWith(getPackageName())); if (l.isEmpty()) return false; // 앱 안의 파일을 가리키는 주소는 받지 않는다
+        synchronized (this) { shared = new ArrayList<>(l.subList(0, Math.min(l.size(), 100))); } android.util.Log.i("share", "got " + l.size()); return true;
     }
 
     @SuppressLint("SetJavaScriptEnabled") @Override protected void onCreate(Bundle b) {
@@ -54,6 +65,7 @@ public class MainActivity extends Activity {
                 try { startActivityForResult(i, 3); } catch (ActivityNotFoundException e) { pick = null; return false; } return true;
             }
         });
+        if (b == null) takeShare(getIntent());
         String h = hash(getIntent()); web.loadUrl(BuildConfig.HOME + (h.isEmpty() ? "" : "#" + h)); if (h.startsWith("answer-")) Ring.stop(this, null);
     }
     private void waiting(String t) { // 화면을 못 불러오면 안내를 보이고 스스로 다시 시도
@@ -62,7 +74,7 @@ public class MainActivity extends Activity {
     }
     private void bars() { boolean dark = false; /* 늘 밝은 핑크 */ int c = dark ? 0xFF451D2E : 0xFFFFE3ED; Window w = getWindow(); w.setStatusBarColor(c); w.setNavigationBarColor(c); w.getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); web.setBackgroundColor(c); }
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); bars(); }
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); String h = hash(i); if (h.isEmpty()) return; if (h.startsWith("answer-")) Ring.stop(this, null); js("location.hash='" + h + "'"); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (takeShare(i)) { js("window.onShare&&onShare()"); return; } String h = hash(i); if (h.isEmpty()) return; if (h.startsWith("answer-")) Ring.stop(this, null); js("location.hash='" + h + "'"); }
     @Override protected void onResume() { super.onResume(); App.visible = true; web.onResume(); js("window.onNative&&onNative()"); NotificationManagerCompat.from(this).cancel("update", 1); }
     @Override protected void onPause() { App.visible = false; super.onPause(); }
     @Override protected void onDestroy() { if (me == this) me = null; if (tune != null) tune.stop(); endCall(); web.destroy(); super.onDestroy(); }
@@ -121,6 +133,25 @@ public class MainActivity extends Activity {
         }); }
         @JavascriptInterface public void stopSound() { runOnUiThread(() -> { if (tune != null) tune.stop(); tune = null; }); }
         @JavascriptInterface public void openApk() { runOnUiThread(() -> outside(Uri.parse(BuildConfig.APK))); }
+        // 공유받은 파일 목록과 내용. 웹 화면이 조금씩 읽어 간다
+        @JavascriptInterface public String shareList() {
+            List<Uri> l; synchronized (MainActivity.this) { l = shared; } org.json.JSONArray a = new org.json.JSONArray();
+            for (int n = 0; n < l.size(); n++) try {
+                Uri u = l.get(n); String type = getContentResolver().getType(u); if (type == null || !type.matches("(image|video)/[\\w.+-]+")) continue; long size = -1; String name = "";
+                try (android.database.Cursor c = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE}, null, null, null)) { if (c != null && c.moveToFirst()) { name = String.valueOf(c.getString(0)); if (!c.isNull(1)) size = c.getLong(1); } } catch (RuntimeException e) { /* 이름이나 크기를 안 알려 주는 앱 */ }
+                a.put(new org.json.JSONObject().put("i", n).put("type", type).put("name", name).put("size", size));
+            } catch (Exception e) { android.util.Log.w("share", e); }
+            return a.toString();
+        }
+        @JavascriptInterface public synchronized boolean shareOpen(int n) {
+            Uri u; synchronized (MainActivity.this) { if (n < 0 || n >= shared.size()) return false; u = shared.get(n); }
+            try { if (reading != null) reading.close(); reading = getContentResolver().openInputStream(u); return reading != null; } catch (Exception e) { reading = null; return false; }
+        }
+        @JavascriptInterface public synchronized String shareRead() { // 빈 글자면 끝, null 이면 실패
+            if (reading == null) return null; byte[] b = new byte[786432]; int n = 0;
+            try { while (n < b.length) { int r = reading.read(b, n, b.length - n); if (r < 0) break; n += r; } if (n == 0) { reading.close(); reading = null; return ""; } return Base64.encodeToString(b, 0, n, Base64.NO_WRAP); } catch (IOException | RuntimeException e) { reading = null; return null; }
+        }
+        @JavascriptInterface public void shareDone() { synchronized (MainActivity.this) { shared = new ArrayList<>(); } }
         @JavascriptInterface public int saveOpen(String name, String type) { // 갤러리의 '헌이네톡' 앨범으로
             if (type == null || !type.matches("(image|video)/[\\w.+-]+")) return -1; boolean v = type.startsWith("video"); ContentValues c = new ContentValues(); c.put(MediaStore.MediaColumns.DISPLAY_NAME, name.replaceAll("[/\\\\]", "_")); c.put(MediaStore.MediaColumns.MIME_TYPE, type);
             if (Build.VERSION.SDK_INT >= 29) { c.put(MediaStore.MediaColumns.RELATIVE_PATH, (v ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/헌이네톡"); c.put(MediaStore.MediaColumns.IS_PENDING, 1); }

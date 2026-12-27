@@ -132,6 +132,7 @@ public class MainActivity extends Activity {
             try { tune = RingtoneManager.getRingtone(MainActivity.this, u); if (tune == null) return; tune.setAudioAttributes(new AudioAttributes.Builder().setUsage(call ? AudioAttributes.USAGE_NOTIFICATION_RINGTONE : AudioAttributes.USAGE_NOTIFICATION).build()); if (Build.VERSION.SDK_INT >= 28) tune.setLooping(call); tune.play(); } catch (RuntimeException e) { tune = null; /* 지워진 소리 파일 */ }
         }); }
         @JavascriptInterface public void stopSound() { runOnUiThread(() -> { if (tune != null) tune.stop(); tune = null; }); }
+        @JavascriptInterface public void install() { runOnUiThread(() -> Updater.start(MainActivity.this)); } // 새 앱을 받아 바로 설치
         @JavascriptInterface public void openApk() { runOnUiThread(() -> outside(Uri.parse(BuildConfig.APK))); }
         // 공유받은 파일 목록과 내용. 웹 화면이 조금씩 읽어 간다
         @JavascriptInterface public String shareList() {

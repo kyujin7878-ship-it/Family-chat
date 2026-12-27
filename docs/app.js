@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.73";
+const VERSION = "1.74";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -78,7 +78,7 @@ function installScreen() { // 안드로이드 브라우저에서 열면 앱부�
     ...(kakao ? [h("p", { className: "step" }, "설치하려면 브라우저로 열어 주세요."), h("a", { className: "btn", href: out }, "브라우저로 열기")] : [
       h("p", { className: "step" }, "1. 앱을 받아 설치하세요."), h("a", { className: "btn", href: "A.apk", download: "A.apk" }, "앱 받기"),
       h("p", { className: "hint" }, "‘출처를 알 수 없는 앱’ 안내가 나오면 설정에서 허용을 켜고 돌아오세요."),
-      h("p", { className: "step" }, "2. 설치가 끝나면 홈 화면에서 헌이네톡을 여세요.")]))));
+      h("p", { className: "step" }, "2. 설치가 끝나면 홈 화면에서 도헌이톡을 여세요.")]))));
   if (kakao) setTimeout(() => { location.href = out; }, 400);
 }
 function loginScreen(err) { // 가입과 로그인을 한 화면에서. 처음이면 자동으로 가입된다
@@ -133,7 +133,7 @@ async function enter() {
   if (S.me.ver !== VERSION) { S.me.ver = VERSION; sb.from("members").update({ ver: VERSION }).eq("id", S.me.id).then(() => { }, () => { }); }
   $(".login")?.remove(); $("#app").style.display = "";
   AN?.setKey(Crypt.text());
-  shell(); await sync(); listen(); route(); notifySetup(false); announce(); Bg.load();
+  shell(); await sync(); listen(); route(); notifySetup(false); announce(); Bg.load(); takeShared();
 }
 function retryLater() { $("#app").replaceChildren(h("div", { className: "empty" }, "연결 중이에요…")); setTimeout(enter, 3000); }
 
@@ -448,6 +448,22 @@ function viewer(m, at = 0) {
   }
   show();
 }
+
+/* ---------- 갤러리에서 공유받기 (새 앱에서만) ---------- */
+let sharing = false;
+async function takeShared() {
+  if (sharing || !AN?.shareList) return; let list; try { list = JSON.parse(AN.shareList()); } catch { return; } if (!list.length) return;
+  window.introEnd?.(true); if (!S.me) return toast("로그인하면 고른 사진을 보낼 수 있어요."); if ($(".gate") || !$("#app .side")) return; // 업데이트나 로그인을 마치면 이어서 한다
+  sharing = true; toast(`${list.length}개를 불러오고 있어요.`); const files = []; let bad = 0;
+  for (const x of list) {
+    if (x.type.startsWith("video") && x.size > MAX) { files.push({ type: x.type, size: x.size, name: x.name }); continue; } // 큰 동영상은 읽지 않고 안내만 한다
+    const parts = []; let size = 0, ok = AN.shareOpen(x.i); while (ok) { const s = AN.shareRead(); if (s == null) { ok = false; break; } if (!s) break; const b = Uint8Array.from(atob(s), c => c.charCodeAt(0)); parts.push(b); size += b.length; if (size > MAX) break; await wait(0); }
+    if (ok && size) files.push(new File(parts, x.name || "공유", { type: x.type })); else bad++;
+  }
+  AN.shareDone(); sharing = false; if (bad) toast(`${bad}개는 불러오지 못했어요.`); if (!files.length) return;
+  document.querySelectorAll(".sheetbg,.view").forEach(x => x.remove()); goChat(FAMILY); await wait(150); if (S.chat === FAMILY) preview(files);
+}
+window.onShare = () => takeShared();
 
 /* ---------- 메뉴 ---------- */
 function sheet(...kids) { $(".sheetbg")?.remove(); const o = h("div", { className: "ov sheetbg", onclick: e => { if (e.target === o) o.remove(); } }, h("div", { className: "sheet", role: "dialog" }, ...kids));
@@ -919,7 +935,7 @@ addEventListener("resize", () => { if ($(".snow")) Snow.size(); });
 let reg;
 function showUpdate() { // 새 버전은 업데이트해야만 쓸 수 있게 화면을 막고, 새 앱 설치는 단추로만 알린다
   if (reg?.waiting && navigator.serviceWorker.controller) return gate();
-  if (S.upd && S.apk && !$(".upd")) document.body.append(h("button", { className: "upd", onclick: doUpdate }, h("i", {}, icon("save")), h("span", {}, "새 앱 설치")));
+  if (S.upd && S.apk && !$(".upd")) document.body.append(h("button", { className: "upd", onclick: doUpdate }, h("i", {}, icon("save")), h("span", {}, "업데이트")));
 }
 let gateT;
 function gate() { // 통화 중이거나 메시지를 보내는 중이면 끝난 뒤에 막는다. 전화는 막힌 화면 위로도 뜬다
@@ -929,19 +945,29 @@ function gate() { // 통화 중이거나 메시지를 보내는 중이면 끝난
 }
 async function checkUpdate() { try { await reg?.update(); const w = reg?.installing; if (w) await new Promise(r => { w.addEventListener("statechange", () => /installed|redundant/.test(w.state) && r()); setTimeout(r, 15000); }); } catch { } mark(); }
 function mark() { if (reg?.waiting && navigator.serviceWorker.controller) { const first = !S.upd; S.upd = true; showUpdate(); if (first) announce(); } }
-function apkGuide() { // 설치 파일을 새로 깔아야 할 때만. 서명이 다른 예전 앱(2, 4)은 지우고 깔아야 한다
-  const redo = [2, 4].includes(AN.version()), later = () => { ls.set("a-apklater", String(Date.now())); $(".sheetbg")?.remove(); $(".upd")?.remove(); S.apk = false; S.upd = !!reg?.waiting; showUpdate(); };
-  sheet(h("h2", {}, "새 앱을 한 번만 설치해 주세요"), h("ol", { className: "how" }, ...(redo ? ["아래 ‘새 앱 받기’를 눌러 파일을 받으세요.", "받은 뒤 지금 쓰는 이 앱을 지우세요. 대화는 지워지지 않아요.", "‘내 파일’의 다운로드에서 A.apk를 눌러 설치하고 다시 로그인하세요."] : ["아래 ‘새 앱 받기’를 눌러 파일을 받으세요.", "다 받으면 파일을 눌러 설치하세요. 이 앱은 지우지 않아도 돼요."]).map(t => h("li", {}, t))),
-    h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: later }, "나중에"), h("button", { className: "btn", onclick: () => { later(); AN.openApk(); } }, "새 앱 받기")));
+function apkGuide() { // 스스로 설치하지 못하는 예전 앱에서만. 업데이트를 누르면 받는 창이 바로 열린다. 서명이 다른 예전 앱(2, 4)은 지우고 깔아야 한다
+  const redo = [2, 4].includes(AN.version()), later = ago => { ls.set("a-apklater", String(Date.now() - ago)); $(".sheetbg")?.remove(); $(".upd")?.remove(); S.apk = false; S.upd = !!reg?.waiting; showUpdate(); };
+  $(".sheetbg")?.remove(); sheet(h("h2", {}, "새 앱으로 업데이트해 주세요"), h("ol", { className: "how" }, ...(redo ? ["‘업데이트’를 누르면 새 앱이 받아져요.", "다 받으면 지금 쓰는 이 앱을 지우세요. 대화는 지워지지 않아요.", "‘내 파일’의 다운로드에서 A.apk를 눌러 설치하고 다시 로그인하세요."] : ["‘업데이트’를 누르면 새 앱이 받아져요.", "다 받으면 ‘열기’를 누르고 ‘업데이트’를 누르세요. 이 앱은 지우지 마세요.", "이번 한 번만 이렇게 하면, 다음부터는 앱이 스스로 업데이트해요."]).map(t => h("li", {}, t))),
+    h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => later(0) }, "나중에"), h("button", { className: "btn", onclick: () => { later(82800000); AN.openApk(); } }, "업데이트")));
+}
+let instT; // 새 앱(8 이상)은 스스로 받아서 설치한다
+function apkInstall() {
+  $(".upd")?.remove(); $(".gate")?.remove(); const b = h("b", {}, "새 앱으로 업데이트할게요"), p = h("p", {}, "앱이 잠깐 닫혔다가 새 앱으로 바뀌어요."), go = h("button", { className: "btn", onclick: () => { go.disabled = true; go.textContent = "준비 중…"; AN.install(); } }, "업데이트"),
+    later = h("button", { className: "btn flat", onclick: () => { ls.set("a-apklater", String(Date.now())); $(".gate").remove(); S.apk = false; S.upd = !!reg?.waiting; } }, "나중에");
+  document.body.append(h("div", { className: "gate busy", role: "alertdialog", "aria-label": "업데이트" }, h("img", { src: "icon-192.png", alt: "" }), b, p, go, later));
+  window.onInstall = (s, n) => { const again = () => { go.disabled = false; go.textContent = "업데이트"; }; clearTimeout(instT);
+    if (s === "down") { p.textContent = "새 앱을 받고 있어요."; go.textContent = n + "%"; } else if (s === "install") { p.textContent = "설치하고 있어요. 앱이 닫히면 알림을 눌러 다시 여세요."; go.textContent = "설치 중…"; instT = setTimeout(again, 60000); }
+    else if (s === "ask") { p.textContent = "폰이 물어보면 ‘업데이트’를 눌러 주세요."; again(); } else if (s === "perm") { p.textContent = "처음 한 번만 ‘허용’을 켜고 돌아와서 업데이트를 다시 눌러 주세요."; again(); }
+    else { p.textContent = s === "cancel" ? "업데이트를 취소했어요." : "업데이트하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요."; again(); } };
 }
 function doUpdate() {
   if (Call.cur) return toast("통화가 끝난 뒤 업데이트해 주세요.");
-  if (S.apk && !reg?.waiting) return apkGuide();
+  if (S.apk && !reg?.waiting) return AN.install ? apkInstall() : apkGuide();
   const G = $(".gate"); if (G) { G.classList.add("busy"); const b = G.querySelector(".btn"); b.disabled = true; b.textContent = "업데이트 중…"; }
   try { if (S.chat && $("#msg") && !S.edit) S.drafts.set(S.chat, $("#msg").value); sessionStorage.setItem("a-drafts", JSON.stringify([...S.drafts])); } catch { } // 쓰던 글은 업데이트한 뒤에도 남긴다
   setTimeout(() => location.reload(), 10000); navigator.serviceWorker.addEventListener("controllerchange", () => location.reload()); if (reg?.waiting) reg.waiting.postMessage("update"); else location.reload();
 }
-async function announce() { try { if (S.me) { const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json(); if (AN && v.apk > AN.version() && Date.now() - (ls.get("a-apklater") || 0) > 86400000) { S.apk = true; S.upd = true; showUpdate(); } await fn("announce", { version: v.version }); } } catch { } }
+async function announce() { try { if (S.me) { const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json(); if (AN && v.apk > AN.version() && Date.now() - (ls.get("a-apklater") || 0) > 86400000) { S.apk = true; S.upd = true; showUpdate(); if (!reg?.waiting && !Call.cur && !Call.ringing && !$(".sheetbg,.view")) doUpdate(); } await fn("announce", { version: v.version }); } } catch { } }
 async function setupSW() {
   if (!("serviceWorker" in navigator)) return;
   try { reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }); } catch { return; }

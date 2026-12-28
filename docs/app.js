@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.89";
+const VERSION = "1.90";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -133,7 +133,7 @@ async function enter() {
   if (S.me.ver !== VERSION) { S.me.ver = VERSION; sb.from("members").update({ ver: VERSION }).eq("id", S.me.id).then(() => { }, () => { }); }
   $(".login")?.remove(); $("#app").style.display = "";
   AN?.setKey(Crypt.text());
-  shell(); await sync(); listen(); route(); notifySetup(false); announce(); Bg.load(); Fig.load(); takeShared();
+  shell(); await sync(); listen(); route(); notifySetup(false); announce(); Bg.load(); Fig.load(); takeShared(); setTimeout(bigCall, 5000);
 }
 function retryLater() { $("#app").replaceChildren(h("div", { className: "empty" }, "연결 중이에요…")); setTimeout(enter, 3000); }
 
@@ -694,9 +694,9 @@ const Call = {
     this.ringing = { chat: c, id: p.call.id }; const m = member(p.call.by) || member(p.uid);
     if (N.sound && AN?.playSound && !document.hidden) AN.playSound("call");
     const go = () => { if (AN && document.hidden) return; if (N.sound && !AN?.playSound) tone(660, 0, .35, .2), tone(830, .4, .35, .2), tone(660, .8, .35, .2); if (N.vib) navigator.vibrate?.([500, 250, 500]); }; go(); this.ringT = setInterval(go, 2200); this.ringEnd = setTimeout(() => { this.dismissed.add(p.call.id); this.stopRing(); }, Math.max(3000, 60000 - (Date.now() - p.call.at)));
-    // 큰 화면 대신 위쪽 작은 창으로만 알린다
-    $(".callin")?.remove(); $(".note")?.remove(); document.body.append(h("div", { className: "note callin", role: "alertdialog", "aria-label": "걸려 온 통화" }, avatar(null, m), h("div", {}, h("b", {}, callTitle(c, m?.id)), h("span", {}, "음성통화")),
-      h("button", { className: "cg no", "aria-label": "거절", onclick: () => this.decline() }, icon("phone")), h("button", { className: "cg", "aria-label": "받기", onclick: () => this.join(c) }, icon("phone"))));
+    // 화면 전체에 크게 띄운다
+    $(".callin")?.remove(); $(".note")?.remove(); document.activeElement?.blur?.(); document.body.append(h("div", { className: "ov phone callin", role: "alertdialog", "aria-label": "걸려 온 통화" }, avatar(null, m), h("div", { className: "t" }, callTitle(c, m?.id)), h("p", { className: "s" }, "전화가 왔어요"), h("div", { className: "sp" }),
+      h("div", { className: "ctl" }, h("div", {}, h("button", { className: "cb r", "aria-label": "거절", onclick: () => this.decline() }, icon("phone")), "거절"), h("div", {}, h("button", { className: "cb g", "aria-label": "받기", onclick: () => this.join(c) }, icon("phone")), "받기"))));
   },
   stopRing() { if (!this.ringing) return; AN?.stopRing(); AN?.stopSound?.(); clearInterval(this.ringT); clearTimeout(this.ringEnd); this.ringing = null; navigator.vibrate?.(0); $(".callin")?.remove(); },
   show(on) { this.open = on; $(".phone")?.remove(); if (on) document.body.append(h("div", { className: "ov phone", role: "dialog", "aria-label": "통화" })); this.sig = ""; this.draw(); },
@@ -715,6 +715,10 @@ const Call = {
     $("#ct").textContent = time; P.querySelectorAll(".face").forEach(f => f.firstChild.classList.toggle("talk", talk.has(f.dataset.s || f.getAttribute("data-s"))));
   },
 };
+function bigCall() { // 새 앱에서 처음 한 번만. 폰을 쓰는 중에도 큰 전화 화면이 뜨려면 폰의 허용이 필요하다
+  if (!AN?.askOver || AN.overOk() || ls.get("a-bigcall")) return; if ($(".gate,.phone,.sheetbg,#intro") || document.hidden) return setTimeout(bigCall, 4000); ls.set("a-bigcall", "1");
+  sheet(h("h2", {}, "전화를 큰 화면으로 받을까요?"), h("p", {}, "‘켜기’를 누르고, 목록에서 도헌이톡을 찾아 켜 주세요. 처음 한 번만 하면 돼요."), h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg")?.remove() }, "나중에"), h("button", { className: "btn", onclick: () => { $(".sheetbg")?.remove(); AN.askOver(); } }, "켜기")));
+}
 window.Call_decline = () => Call.decline(); // 폰의 전화 화면에서 거절했을 때
 addEventListener("pagehide", () => { if (Call.cur) S.chans.get(Call.cur.chat)?.untrack(); });
 
@@ -814,7 +818,8 @@ function noticePage() {
   P.append(row("푸시 알림", !on ? "꺼져 있어서 메시지 알림이 하나도 안 와요" : wait ? "새 앱을 설치해야 앱을 꺼도 알림이 와요" : "", on, async v => { if (v) await notifySetup(true); else { ls.set("a-push", "off"); await pushOff(); } route(); }),
     AN?.batteryOk && !AN.batteryOk() ? line("절전에서 빼기", "켜 두지 않으면 알림이 늦거나 안 올 수 있어요. 누르면 켜요", () => AN.askBattery()) : "",
     sw("sound", "소리"), pick("msg", "알림음"), sw("vib", "진동"), line("알림 미리보기", SHOW[N.show] + (N.popup ? "" : " · 팝업 안 띄움"), () => { location.hash = "notice-show"; }),
-    h("h2", {}, "전화"), pick("call", "전화 벨소리"));
+    h("h2", {}, "전화"), pick("call", "전화 벨소리"),
+    AN?.askFullScreen && AN.needFullScreen() ? line("잠긴 폰에서 큰 화면", "꺼져 있어요. 누르면 켜요", () => AN.askFullScreen()) : "", AN?.askOver && !AN.overOk() ? line("폰 쓰는 중에도 큰 화면", "꺼져 있어요. 누르고 목록에서 도헌이톡을 켜 주세요", () => AN.askOver()) : "");
 }
 function showPage() { // 알림 미리보기: 내용과 팝업, 그리고 실제로 뜨는 모양
   const P = h("div", { className: "body lined" }), choose = (t, k, o) => sheet(h("h2", {}, t), ...o.map(([v, s]) => h("button", { className: "it", role: "radio", ariaChecked: String(N[k] === v), onclick: () => { $(".sheetbg").remove(); setN(k, v); route(); } }, h("i", { className: "rd" + (N[k] === v ? " on" : "") }), s)));

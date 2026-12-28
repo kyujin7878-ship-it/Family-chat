@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.83";
+const VERSION = "1.84";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -909,11 +909,11 @@ const Bg = { // 암호화해서 비공개 저장소에 둔다. 공개된 앱 파
     const b = await Crypt.openFile(FAMILY, enc, "bg|" + n, "image/jpeg"); if (b.size < 50) { await this.base(); ls.set("a-bg", null); return; } /* 처음 그림으로 되돌렸다는 표시 */ this.show(URL.createObjectURL(b)); document.body.style.removeProperty("--py"); this.cur = n; ls.set("a-bg", n); this.native(n, b).catch(() => { });
   },
   async base() { // 기본 그림. 파일은 잠겨 있고, 여는 열쇠는 로그인한 가족만 서버에서 받는다
-    if (this.cur === "base") return; const url = "https://media.local/bg-4"; let c, enc, k = ls.get("a-bgk"); try { c = await caches.open("a-media"); enc = await (await c.match(url))?.arrayBuffer(); } catch { }
+    if (this.cur === "base") return; const url = "https://media.local/bg-5"; let c, enc, k = ls.get("a-bgk"); try { c = await caches.open("a-media"); enc = await (await c.match(url))?.arrayBuffer(); } catch { }
     if (!k) { const { data, error } = await sb.rpc("bg_key"); if (error || !data) throw error || 0; k = data; }
-    if (!enc) { const r = await fetch("bg4.bin"); if (!r.ok) throw 0; enc = await r.arrayBuffer(); try { await c?.put(url, new Response(enc)); } catch { } }
+    if (!enc) { const r = await fetch("bg5.bin"); if (!r.ok) throw 0; enc = await r.arrayBuffer(); try { await c?.put(url, new Response(enc)); } catch { } }
     const u = new Uint8Array(enc), key = await crypto.subtle.importKey("raw", b64(k), "AES-GCM", false, ["decrypt"]), out = await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.subarray(0, 12), additionalData: new TextEncoder().encode("a-bg-1") }, key, u.subarray(12));
-    const b = new Blob([out], { type: "image/jpeg" }); this.show(URL.createObjectURL(b)); document.body.style.setProperty("--py", "100%"); this.cur = "base"; ls.set("a-bgk", k); ls.set("a-bg", null); this.native("base4", b).catch(() => { });
+    const b = new Blob([out], { type: "image/jpeg" }); this.show(URL.createObjectURL(b)); document.body.style.setProperty("--py", "100%"); this.cur = "base"; ls.set("a-bgk", k); ls.set("a-bg", null); this.native("base5", b).catch(() => { });
   },
   async load() {
     if (!this.cur && ls.get("a-bg")) await this.open(ls.get("a-bg")).catch(() => { }); else if (!this.cur && ls.get("a-bgk")) await this.base().catch(() => { });
@@ -958,8 +958,8 @@ const Snow = {
     const N = Math.min(70, Math.round(W * H / 9000)), F = Array.from({ length: N }, () => { const z = Math.random(); return { x: Math.random() * W, y: Math.random() * H, r: 1.2 + z * 2.6, v: 14 + z * 30, a: Math.random() * 6.3, w: 5 + Math.random() * 12, o: .35 + z * .5 }; });
     const step = t => {
       this.raf = requestAnimationFrame(step); if (document.hidden || t - last < 33) return; const dt = Math.min(.1, (t - last) / 1000); last = t; g.clearRect(0, 0, W, H);
-      const dark = !!$(".phone,.view,.pro") || document.body.classList.contains("photo") && !$(".set,.gate,#intro");
-      const q = !dark || document.body.classList.contains("photo") ? $(".side .list .fam")?.parentElement : null, a0 = q?.firstElementChild?.getBoundingClientRect(), a1 = q?.lastElementChild?.getBoundingClientRect(), hide = a0?.width && !$(".set,.pro,.view,.phone,.sheetbg"); g.save(); if (hide) { g.beginPath(); g.rect(0, 0, W, H); g.roundRect ? g.roundRect(a0.left, a0.top, a0.width, a1.bottom - a0.top, 22) : g.rect(a0.left, a0.top, a0.width, a1.bottom - a0.top); g.clip("evenodd"); } // 눈은 가족 이름 뒤로 내린다
+      const dark = !!$(".phone,.view,.pro") || document.body.classList.contains("photo") && !$(".set,.gate:not(.page),#intro");
+      const q = !dark || document.body.classList.contains("photo") ? $(".side .list .fam")?.parentElement : null, a0 = q?.firstElementChild?.getBoundingClientRect(), a1 = q?.lastElementChild?.getBoundingClientRect(), hide = a0?.width && !$(".set,.pro,.view,.phone,.sheetbg,.gate"); g.save(); if (hide) { g.beginPath(); g.rect(0, 0, W, H); g.roundRect ? g.roundRect(a0.left, a0.top, a0.width, a1.bottom - a0.top, 22) : g.rect(a0.left, a0.top, a0.width, a1.bottom - a0.top); g.clip("evenodd"); } // 눈은 가족 이름 뒤로 내린다
       for (const f of F) { f.y += f.v * dt; f.a += dt; if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; } const x = f.x + Math.sin(f.a) * f.w; g.fillStyle = dark ? "#fff" : "#f3b0c8"; g.globalAlpha = f.o * .3; g.beginPath(); g.arc(x, f.y, f.r * 1.9, 0, 6.3); g.fill(); g.globalAlpha = f.o; g.beginPath(); g.arc(x, f.y, f.r, 0, 6.3); g.fill(); }
       g.restore();
     }; this.raf = requestAnimationFrame(step);
@@ -980,10 +980,10 @@ const updBtn = () => { // 글자 없이 도는 화살표만 두고, 그 밑 말�
 };
 const goMain = () => { document.querySelectorAll(".sheetbg,.view").forEach(x => x.remove()); if (location.hash) location.replace("#"); };
 let gateT;
-function gate() { // 메인 화면은 그대로 보이고, 하단 가운데 업데이트 표시만 눌린다. 통화 중이거나 메시지를 보내는 중이면 끝난 뒤에 막는다. 전화는 막힌 화면 위로도 뜬다
+function gate() { // 가족 배경 위에 도는 화살표와 바뀐 내용을 보여 준다. 통화 중이거나 메시지를 보내는 중이면 끝난 뒤에 막는다. 전화는 막힌 화면 위로도 뜬다
   clearInterval(gateT); const f = () => { const wait = Call.cur || Call.busy || [...S.msgs.values()].some(a => a.some(m => m.state === "sending")), G = $(".gate"); if (wait) return G && !G.classList.contains("busy") && G.remove(); if (G) return G.classList.contains("soft") && goMain();
     document.activeElement?.blur?.(); $(".upd")?.remove(); try { if (S.chat && $("#msg") && !S.edit) S.drafts.set(S.chat, $("#msg").value); } catch { } goMain();
-    document.body.append(h("div", { className: "gate soft", role: "alertdialog", "aria-label": "업데이트", onclick: () => toast("동그란 화살표를 눌러 주세요.") }, updBtn())); };
+    document.body.append(h("div", { className: "gate soft page", role: "alertdialog", "aria-label": "업데이트", onclick: () => toast("동그란 화살표를 눌러 주세요.") }, h("img", { className: "logo", src: "icon-192.png", alt: "" }), h("b", {}, "새 버전이 나왔어요"), updBtn())); };
   f(); gateT = setInterval(f, 1000);
 }
 async function checkUpdate() { try { await reg?.update(); const w = reg?.installing; if (w) await new Promise(r => { w.addEventListener("statechange", () => /installed|redundant/.test(w.state) && r()); setTimeout(r, 15000); }); } catch { } mark(); }

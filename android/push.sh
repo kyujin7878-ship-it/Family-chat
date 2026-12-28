@@ -21,11 +21,17 @@ go(process.argv[2]==="call"?{type:"call",chat:"family",title:"엄마님의 음�
 J
 node send.js msg; sleep 12; adb shell cmd statusbar expand-notifications; sleep 3; shot push
 M=$(adb shell dumpsys notification --noredact | grep -c "NotificationRecord.*pkg=$P"); echo "MSG NOTI: $M"; adb shell cmd statusbar collapse
-adb shell appops set $P USE_FULL_SCREEN_INTENT deny; node send.js call; sleep 10; shot call; C=$(adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -c "tag=call"); echo "CALL NOTI: $C"
-# 잠긴 화면에서도 큰 전화 화면이 뜨지 않아야 한다
-node send.js unring; sleep 6; adb shell appops set $P USE_FULL_SCREEN_INTENT allow; adb shell input keyevent SLEEP; sleep 2; node send.js call; sleep 10; L=$(adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -c "tag=call"); echo "LOCKED: $L"; adb shell input keyevent WAKEUP; sleep 2; shot locked
-echo "TOP: $(adb shell dumpsys activity activities | grep -m1 -i resumedactivity)"; adb shell wm dismiss-keyguard
-node send.js unring; sleep 8; U=$(adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -c "tag=call"); echo "AFTER UNRING: $U"
+top() { adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity|ResumedActivity" | tr -d '\r'; }
+noti() { adb shell dumpsys notification --noredact | grep "NotificationRecord.*pkg=$P" | grep -c "tag=call"; }
+# 1) 권한이 없을 때: 작은 창
+adb shell appops set $P SYSTEM_ALERT_WINDOW deny; node send.js call; sleep 9; shot small; C=$(noti); echo "CALL NOTI: $C"; node send.js unring; sleep 6
+# 2) 폰을 쓰는 중 + 다른 앱 위에 표시 허용: 큰 화면
+adb shell appops set $P SYSTEM_ALERT_WINDOW allow; adb shell input keyevent HOME; sleep 2; node send.js call; sleep 9; shot using; T1=$(top); echo "BIG USING: $T1"; adb shell dumpsys media.audio_flinger >/dev/null; node send.js unring; sleep 6; T1E=$(top); echo "AFTER UNRING TOP: $T1E"; U=$(noti); echo "AFTER UNRING: $U"
+# 3) 잠긴 폰, 다른 앱 위에 표시 없이: 큰 화면
+adb shell appops set $P SYSTEM_ALERT_WINDOW deny; adb shell locksettings set-pin 1234 >/dev/null; adb shell input keyevent SLEEP; sleep 3; node send.js call; sleep 9; T2=$(top); echo "BIG LOCKED: $T2"; shot locked; L=$(noti); echo "LOCKED: $L"
+# 받기를 누르면 잠금 위에서 앱이 열린다
+adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; XY=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep 'content-desc="받기"' | grep -o 'bounds="[^"]*"' | grep -o '[0-9]*' | tr '\n' ' '); set -- $XY; echo "ANSWER AT: $XY"; [ -n "$4" ] && adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); sleep 7; T3=$(top); echo "ANSWERED: $T3"; shot answered; echo "AFTER ANSWER: $(noti)"
+adb shell locksettings clear --old 1234 >/dev/null; adb shell input keyevent WAKEUP; adb shell wm dismiss-keyguard; adb shell input keyevent HOME; sleep 2
 # 갤러리에서 공유: 목록에 나오고, 받은 사진을 앱이 읽을 수 있어야 한다
 adb shell mkdir -p /sdcard/Pictures; adb shell screencap -p /sdcard/Pictures/t.png; adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null; sleep 4
 I=$(adb shell content query --uri content://media/external/images/media --projection _id | tail -1 | grep -o '_id=[0-9]*' | cut -d= -f2)
@@ -37,4 +43,4 @@ B=$(adb shell dumpsys package $P | grep -m1 lastUpdateTime); adb logcat -c; adb 
 adb shell cmd statusbar expand-notifications; sleep 3; shot updated; adb shell cmd statusbar collapse; adb shell am start -W -n $P/.MainActivity; sleep 5; echo "REOPEN: $(adb shell pidof $P)"
 adb shell cat /data/data/$P/shared_prefs/a.xml | grep -o 'lastpush" value="[0-9]*'
 adb logcat -d | grep -E "FATAL|AndroidRuntime| A  *:|UnifiedPush|EmbeddedDistrib" | tail -20
-[ "$M" -ge 1 ] && [ "$C" -ge 1 ] && [ "$L" -ge 1 ] && [ "$U" = 0 ] && [ "$H" = 1 ] && [ "$A" != "$B" ]
+[ "$M" -ge 1 ] && [ "$C" -ge 1 ] && [[ "$T1" == *RingActivity* ]] && [[ "$T1E" != *RingActivity* ]] && [[ "$T2" == *RingActivity* ]] && [[ "$T3" == *MainActivity* ]] && [ "$U" = 0 ] && [ "$H" = 1 ] && [ "$A" != "$B" ]

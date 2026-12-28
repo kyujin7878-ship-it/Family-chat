@@ -1,4 +1,5 @@
 <resources>
     <color name="bg">#FFE3ED</color><color name="rose">#C43D75</color>
     <style name="A" parent="android:Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/bg</item><item name="android:colorAccent">#C43D75</item></style>
+    <style name="Ring" parent="android:Theme.Material.NoActionBar.TranslucentDecor"><item name="android:windowBackground">#93345F</item></style>
 </resources>

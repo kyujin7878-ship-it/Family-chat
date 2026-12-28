@@ -66,15 +66,16 @@ public class MainActivity extends Activity {
             }
         });
         if (b == null) takeShare(getIntent());
-        String h = hash(getIntent()); web.loadUrl(BuildConfig.HOME + (h.isEmpty() ? "" : "#" + h)); if (h.startsWith("answer-")) Ring.stop(this, null);
+        String h = hash(getIntent()); web.loadUrl(BuildConfig.HOME + (h.isEmpty() ? "" : "#" + h)); if (h.startsWith("answer-")) { overLock(true); Ring.stop(this, null); }
     }
+    private void overLock(boolean on) { if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(on); setTurnScreenOn(on); } } // 잠긴 폰에서 받은 전화는 통화하는 동안만 잠금 위에 보인다
     private void waiting(String t) { // 화면을 못 불러오면 안내를 보이고 스스로 다시 시도
         web.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><style>:root{color-scheme:light dark}body{font:17px sans-serif;text-align:center;padding-top:40vh;color:#7d95a5;background:light-dark(#f3faff,#13283a)}</style>" + t, "text/html", "utf-8", null);
         web.postDelayed(() -> { if (me == this) web.loadUrl(BuildConfig.HOME); }, 6000);
     }
     private void bars() { boolean dark = false; /* 늘 밝은 핑크 */ int c = dark ? 0xFF451D2E : 0xFFFFE3ED; Window w = getWindow(); w.setStatusBarColor(c); w.setNavigationBarColor(c); w.getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); web.setBackgroundColor(c); }
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); bars(); }
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (takeShare(i)) { js("window.onShare&&onShare()"); return; } String h = hash(i); if (h.isEmpty()) return; if (h.startsWith("answer-")) Ring.stop(this, null); js("location.hash='" + h + "'"); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (takeShare(i)) { js("window.onShare&&onShare()"); return; } String h = hash(i); if (h.isEmpty()) return; if (h.startsWith("answer-")) { overLock(true); Ring.stop(this, null); } js("location.hash='" + h + "'"); }
     @Override protected void onResume() { super.onResume(); App.visible = true; web.onResume(); js("window.onNative&&onNative()"); NotificationManagerCompat.from(this).cancel("update", 1); }
     @Override protected void onPause() { App.visible = false; super.onPause(); }
     @Override protected void onDestroy() { if (me == this) me = null; if (tune != null) tune.stop(); endCall(); web.destroy(); super.onDestroy(); }
@@ -97,7 +98,8 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 31) { AudioDeviceInfo best = null; int rank = 0; for (AudioDeviceInfo x : a.getAvailableCommunicationDevices()) { int t = x.getType(), n = t == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER ? (loud ? 9 : 1) : t == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE ? 2 : t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || t == AudioDeviceInfo.TYPE_BLE_HEADSET ? 5 : 4; if (n > rank) { rank = n; best = x; } } if (best != null) a.setCommunicationDevice(best); }
         else a.setSpeakerphoneOn(loud);
     }
-    private void endCall() { if (!inCall) return; inCall = false; stopService(new Intent(this, CallService.class)); AudioManager a = getSystemService(AudioManager.class); if (Build.VERSION.SDK_INT >= 31) a.clearCommunicationDevice(); else a.setSpeakerphoneOn(false); a.setMode(AudioManager.MODE_NORMAL); setVolumeControlStream(AudioManager.USE_DEFAULT_STREAM_TYPE); }
+    @Override protected void onStop() { super.onStop(); if (!inCall) overLock(false); }
+    private void endCall() { overLock(false); if (!inCall) return; inCall = false; stopService(new Intent(this, CallService.class)); AudioManager a = getSystemService(AudioManager.class); if (Build.VERSION.SDK_INT >= 31) a.clearCommunicationDevice(); else a.setSpeakerphoneOn(false); a.setMode(AudioManager.MODE_NORMAL); setVolumeControlStream(AudioManager.USE_DEFAULT_STREAM_TYPE); }
 
     /** 웹 화면에서 부르는 폰 기능. 우리 주소의 화면만 이 창에 열린다 */
     class Bridge {
@@ -111,7 +113,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void setKey(String k) { App.prefs(MainActivity.this).edit().putString("key", k).apply(); }
         @JavascriptInterface public boolean notifyOn() { return NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled(); }
         @JavascriptInterface public void askNotify() { runOnUiThread(() -> { if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1); else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())); }); }
-        @JavascriptInterface public boolean needFullScreen() { return false; } // 예전 화면이 부르므로 남겨 둔다
+        @JavascriptInterface public boolean needFullScreen() { return Build.VERSION.SDK_INT >= 34 && !getSystemService(NotificationManager.class).canUseFullScreenIntent(); } // 잠긴 폰의 큰 전화 화면
+        @JavascriptInterface public void askFullScreen() { runOnUiThread(() -> { try { startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException e) { /* 14 미만 */ } }); }
+        @JavascriptInterface public boolean overOk() { return Settings.canDrawOverlays(MainActivity.this); } // 폰을 쓰는 중의 큰 전화 화면
+        @JavascriptInterface public void askOver() { runOnUiThread(() -> { try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException e) { js("toast('이 폰에서는 켤 수 없어요.')"); } }); }
         @JavascriptInterface public void callStart(String t) { runOnUiThread(() -> { inCall = true; setVolumeControlStream(AudioManager.STREAM_VOICE_CALL); try { startForegroundService(new Intent(MainActivity.this, CallService.class).putExtra("title", t)); } catch (RuntimeException e) { /* 화면이 꺼진 직후 */ } route(false); }); }
         @JavascriptInterface public void callEnd() { runOnUiThread(MainActivity.this::endCall); }
         @JavascriptInterface public void speaker(boolean on) { runOnUiThread(() -> route(on)); }

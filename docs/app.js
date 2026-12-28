@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.80";
+const VERSION = "1.81";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -21,7 +21,7 @@ const ICONS = {
   back: "M15 5l-7 7 7 7", gear: "M4 7h16M4 12h16M4 17h16", phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z",
   clip: "M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.4 3.4 0 0 1 5 5l-8.5 8.300a1.700 1.700 0 0 1-2.400-2.400L15 7", send: "M3 20.500l18.500-8.500L3 3.500v6.700l12 1.800-12 1.800z",
   close: "M6 6l12 12M18 6L6 18", bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4", mute: "M6 16V11a6 6 0 0 1 9-5.200M18 11v5l2 2H8M10 21h4M4 4l16 16", reply: "M9 7l-5 5 5 5M4 12h10a6 6 0 0 1 6 6v1", copy: "M9 9h11v11H9zM5 15H4V4h11v1", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
-  mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3", down: "M6 9l6 6 6-6", save: "M12 4v11M7 11l5 5 5-5M5 20h14",
+  mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3", down: "M6 9l6 6 6-6", sync: "M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4L20 15M20 20v-5h-5", save: "M12 4v11M7 11l5 5 5-5M5 20h14",
   play: "M8 5l12 7-12 7z", loud: "M4 9v6h4l5 4V5L8 9ZM16.500 8.500a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12", plus: "M12 5v14M5 12h14", user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0", chat: "M12 4c-5 0-9 3.200-9 7.300 0 2.600 1.600 4.800 4 6.100L6.200 21l4-2.500c.6.1 1.200.1 1.800.1 5 0 9-3.200 9-7.300S17 4 12 4Z", more: "M5 12h.01M12 12h.01M19 12h.01",
   cog: "M10.1 5.1L10.3 2.3L13.7 2.3L13.9 5.1L15.5 5.7L17.7 4.0L20.0 6.3L18.3 8.5L18.9 10.1L21.7 10.3L21.7 13.7L18.9 13.9L18.3 15.5L20.0 17.7L17.7 20.0L15.5 18.3L13.9 18.9L13.7 21.7L10.3 21.7L10.1 18.9L8.5 18.3L6.3 20.0L4.0 17.7L5.7 15.5L5.1 13.9L2.3 13.7L2.3 10.3L5.1 10.1L5.7 8.5L4.0 6.3L6.3 4.0L8.5 5.7ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
   pen: "M4 20l1-4.500L16.500 4a2 2 0 0 1 3 0l.500.500a2 2 0 0 1 0 3L8.500 19 4 20ZM14.500 6l3.500 3.500",
@@ -907,11 +907,11 @@ const Bg = { // 암호화해서 비공개 저장소에 둔다. 공개된 앱 파
     const b = await Crypt.openFile(FAMILY, enc, "bg|" + n, "image/jpeg"); if (b.size < 50) { await this.base(); ls.set("a-bg", null); return; } /* 처음 그림으로 되돌렸다는 표시 */ this.show(URL.createObjectURL(b)); document.body.style.removeProperty("--py"); this.cur = n; ls.set("a-bg", n); this.native(n, b).catch(() => { });
   },
   async base() { // 기본 그림. 파일은 잠겨 있고, 여는 열쇠는 로그인한 가족만 서버에서 받는다
-    if (this.cur === "base") return; const url = "https://media.local/bg-2"; let c, enc, k = ls.get("a-bgk"); try { c = await caches.open("a-media"); enc = await (await c.match(url))?.arrayBuffer(); } catch { }
+    if (this.cur === "base") return; const url = "https://media.local/bg-3"; let c, enc, k = ls.get("a-bgk"); try { c = await caches.open("a-media"); enc = await (await c.match(url))?.arrayBuffer(); } catch { }
     if (!k) { const { data, error } = await sb.rpc("bg_key"); if (error || !data) throw error || 0; k = data; }
-    if (!enc) { const r = await fetch("bg2.bin"); if (!r.ok) throw 0; enc = await r.arrayBuffer(); try { await c?.put(url, new Response(enc)); } catch { } }
+    if (!enc) { const r = await fetch("bg3.bin"); if (!r.ok) throw 0; enc = await r.arrayBuffer(); try { await c?.put(url, new Response(enc)); } catch { } }
     const u = new Uint8Array(enc), key = await crypto.subtle.importKey("raw", b64(k), "AES-GCM", false, ["decrypt"]), out = await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.subarray(0, 12), additionalData: new TextEncoder().encode("a-bg-1") }, key, u.subarray(12));
-    const b = new Blob([out], { type: "image/jpeg" }); this.show(URL.createObjectURL(b)); document.body.style.setProperty("--py", "100%"); this.cur = "base"; ls.set("a-bgk", k); ls.set("a-bg", null); this.native("base2", b).catch(() => { });
+    const b = new Blob([out], { type: "image/jpeg" }); this.show(URL.createObjectURL(b)); document.body.style.setProperty("--py", "100%"); this.cur = "base"; ls.set("a-bgk", k); ls.set("a-bg", null); this.native("base3", b).catch(() => { });
   },
   async load() {
     if (!this.cur && ls.get("a-bg")) await this.open(ls.get("a-bg")).catch(() => { }); else if (!this.cur && ls.get("a-bgk")) await this.base().catch(() => { });
@@ -969,7 +969,11 @@ function showUpdate() { // 새 버전은 업데이트해야만 쓸 수 있게 �
   if (reg?.waiting && navigator.serviceWorker.controller) return gate();
   if (S.upd && S.apk && !$(".upd")) document.body.append(updBtn());
 }
-const updBtn = () => h("button", { className: "upd", onclick: e => { e.stopPropagation(); doUpdate(); } }, h("i", {}, icon("save")), h("span", {}, "업데이트"));
+const updBtn = () => { // 위쪽 말풍선에는 내 버전 뒤로 바뀐 내용을 새 것부터 다섯 줄까지 보여 준다
+  const say = h("div", { className: "say", hidden: true }), b = h("button", { className: "upd", onclick: e => { e.stopPropagation(); doUpdate(); } }, say, h("i", {}, icon("sync")), h("span", {}, "업데이트"));
+  fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(v => { const n = x => +String(x).split(".")[1] || 0, L = Object.keys(v.log || {}).filter(k => n(k) > n(VERSION)).sort((x, y) => n(y) - n(x)).flatMap(k => v.log[k]).slice(0, 5); if (!L.length && v.notes && v.version !== VERSION) L.push(v.notes); if (L.length) { say.append(h("b", {}, "이렇게 바뀌어요 🎁"), ...L.map(t => h("p", {}, t))); say.hidden = false; } }).catch(() => { });
+  return b;
+};
 const goMain = () => { document.querySelectorAll(".sheetbg,.view").forEach(x => x.remove()); if (location.hash) location.replace("#"); };
 let gateT;
 function gate() { // 메인 화면은 그대로 보이고, 하단 가운데 업데이트 표시만 눌린다. 통화 중이거나 메시지를 보내는 중이면 끝난 뒤에 막는다. 전화는 막힌 화면 위로도 뜬다

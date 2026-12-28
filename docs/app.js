@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.78";
+const VERSION = "1.79";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -133,7 +133,7 @@ async function enter() {
   if (S.me.ver !== VERSION) { S.me.ver = VERSION; sb.from("members").update({ ver: VERSION }).eq("id", S.me.id).then(() => { }, () => { }); }
   $(".login")?.remove(); $("#app").style.display = "";
   AN?.setKey(Crypt.text());
-  shell(); await sync(); listen(); route(); notifySetup(false); announce(); Bg.load(); Fig.load(); takeShared();
+  shell(); await sync(); listen(); route(); notifySetup(false); announce(); Bg.load(); takeShared();
 }
 function retryLater() { $("#app").replaceChildren(h("div", { className: "empty" }, "연결 중이에요…")); setTimeout(enter, 3000); }
 
@@ -507,11 +507,10 @@ const stk = m => m.kind === "text" && typeof m.meta?.st === "string" && Object.h
 const stkBox = (s, on) => { const t = h("template"); t.innerHTML = s.svg; return h(on ? "button" : "div", { className: "stk", "aria-label": "이모티콘 " + s.t, ...(on ? { onclick: on } : {}) }, t.content.firstElementChild); };
 function plusMenu(file) { // 위는 사진·동영상, 아래는 이모티콘. 이모티콘은 누르면 바로 보낸다
   if (S.edit) endEdit(); $("#msg")?.blur();
-  const box = h("div", {}), B = ["우리가족", "이모티콘", "이모지"].map((t, i) => h("button", { onclick: () => tab(i) }, t)), T = h("div", { className: "etab" }, ...B);
-  const grid = fig => h("div", { className: "stks" }, ...Object.entries(STK).filter(([, s]) => !!s.fig === fig).map(([k, s]) => stkBox(s, () => { $(".sheetbg")?.remove(); sendSticker(k); })));
-  let cur; const tab = i => { cur = i; B.forEach((b, x) => { b.className = x === i ? "on" : ""; b.setAttribute("aria-pressed", String(x === i)); }); box.replaceChildren(...(i === 2 ? emoBox() : [grid(i === 0)])); };
+  const box = h("div", {}), B = ["이모티콘", "이모지"].map((t, i) => h("button", { onclick: () => tab(i) }, t)), T = h("div", { className: "etab" }, ...B);
+  const tab = i => { B.forEach((b, x) => { b.className = x === i ? "on" : ""; b.setAttribute("aria-pressed", String(x === i)); }); box.replaceChildren(...(i ? emoBox() : [h("div", { className: "stks" }, ...Object.entries(STK).map(([k, s]) => stkBox(s, () => { $(".sheetbg")?.remove(); sendSticker(k); })))])); };
   sheet(item("image", "사진·동영상", () => file.click()), T, box);
-  tab(0); if (!FIG.all) Fig.load().then(ok => { if (ok && cur === 0 && box.isConnected) tab(0); });
+  tab(0);
 }
 const EMO = "😊 😄 😆 😂 🤣 😍 🥰 😘 😋 😎 🤩 🥳 😉 😇 🤗 🤔 😅 😳 🥺 😢 😭 😤 😡 😱 😴 🥱 🤒 🤧 😷 🙄 😏 😝 👍 👎 👏 🙏 🙌 💪 ✌️ 👌 🤙 👋 🫶 🤝 ❤️ 🧡 💛 💚 💙 💜 💕 💖 🎉 🎂 🎁 🎄 🌸 🌹 ⭐ ✨ 🔥 ☀️ 🌙 ☔ ❄️ 🐱 🐶 🐰 🐥 🍚 🍜 🍗 🍕 🍎 ☕ 🍺 🚗 🏠 📞 💯".split(" ");
 const onlyEmoji = t => { try { return [...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(t.replace(/\s/g, ""))].every(x => /\p{Extended_Pictographic}/u.test(x.segment)) && [...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(t.replace(/\s/g, ""))].length <= 5; } catch { return false; } };
@@ -933,18 +932,6 @@ const Bg = { // 암호화해서 비공개 저장소에 둔다. 공개된 앱 파
   },
 };
 
-/* ---------- 우리 가족 피규어 이모티콘 ---------- */
-const Fig = { // 배경처럼 잠긴 파일이고, 같은 열쇠로 연다
-  load() { return this.p ||= this.open().then(() => { if (S.msgs.get(S.chat)?.some(m => stk(m)?.fig)) renderMsgs(); return true; }).catch(() => { this.p = null; return false; }); },
-  async open() {
-    const url = "https://media.local/fig-1"; let c, enc, k = ls.get("a-bgk"); try { c = await caches.open("a-media"); enc = await (await c.match(url))?.arrayBuffer(); } catch { }
-    if (!k) { const { data, error } = await sb.rpc("bg_key"); if (error || !data) throw error || 0; k = data; }
-    if (!enc) { const r = await fetch("fig.bin"); if (!r.ok) throw 0; enc = await r.arrayBuffer(); try { await c?.put(url, new Response(enc)); } catch { } }
-    const u = new Uint8Array(enc), key = await crypto.subtle.importKey("raw", b64(k), "AES-GCM", false, ["decrypt"]), out = await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.subarray(0, 12), additionalData: new TextEncoder().encode("a-fig-1") }, key, u.subarray(12));
-    for (const [n, v] of Object.entries(JSON.parse(new TextDecoder().decode(out)))) FIG[n] = URL.createObjectURL(new Blob([b64(v)], { type: "image/webp" }));
-  },
-};
-
 /* ---------- 눈 오는 효과 ---------- */
 const Snow = {
   on() { return ls.get("a-snow") !== "off"; },
@@ -1007,7 +994,7 @@ async function setupSW() {
   navigator.serviceWorker.addEventListener("message", e => { const d = e.data; if (!d || !S.me) return;
     if (d.decline) return Call.decline(); if (d.open) goChat(d.open); if (d.answer) { if (Call.ringing?.chat === d.open || Call.active(d.open)) Call.join(d.open); else Call.auto = { c: d.open, t: Date.now() }; } }); setInterval(checkUpdate, cfg.url ? 5 * 60000 : 20000);
 }
-document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (S.me) { syncSoon(); markRead(); Bg.load(); Fig.load(); } checkUpdate(); if (Call.cur) navigator.wakeLock?.request("screen").then(w => Call.wl = w).catch(() => { }); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (S.me) { syncSoon(); markRead(); Bg.load(); } checkUpdate(); if (Call.cur) navigator.wakeLock?.request("screen").then(w => Call.wl = w).catch(() => { }); });
 addEventListener("online", syncSoon);
 
 /* ---------- 시작 ---------- */

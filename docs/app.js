@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.75";
+const VERSION = "1.76";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -366,7 +366,7 @@ function bubble(m, first, r, last) {
   const body = m.kind === "call" ? callNote(m)
     : pic ? h("div", { className: "pb" }, quote && h("div", { className: "bub" }, quote), photo(m), capOf(m) && h("div", { className: "bub" }, h("span", { className: "tx" }, linkify(capOf(m)))))
       : stk(m) ? h("div", { className: "pb" }, quote && h("div", { className: "bub" }, quote), stkBox(stk(m)))
-      : h("div", { className: "bub" + (callsMe(m) ? " called" : "") }, quote, h("span", { className: "tx" }, linkify(m.body)));
+      : h("div", { className: "bub" + (callsMe(m) ? " called" : "") + (!quote && m.body.length < 60 && onlyEmoji(m.body) ? " big" : "") }, quote, h("span", { className: "tx" }, linkify(m.body)));
   if (!mine) el.append(first ? h("button", { className: "ma", "aria-label": (a?.name || "") + " 프로필", onclick: () => a && profile(a) }, avatar(null, a)) : h("div", { className: "ma" }));
   el.append(h("div", { className: "col" }, !mine && first && h("div", { className: "nm" }, a?.name || "나간 가족"), h("div", { className: "ln" }, body, side)));
   let t, x, y; const menu = () => msgMenu(m);
@@ -507,7 +507,17 @@ const stk = m => m.kind === "text" && typeof m.meta?.st === "string" && Object.h
 const stkBox = (s, on) => { const t = h("template"); t.innerHTML = s.svg; return h(on ? "button" : "div", { className: "stk", "aria-label": "이모티콘 " + s.t, ...(on ? { onclick: on } : {}) }, t.content.firstElementChild); };
 function plusMenu(file) { // 위는 사진·동영상, 아래는 이모티콘. 이모티콘은 누르면 바로 보낸다
   if (S.edit) endEdit(); $("#msg")?.blur();
-  sheet(item("image", "사진·동영상", () => file.click()), h("h2", {}, "이모티콘"), h("div", { className: "stks" }, ...Object.entries(STK).map(([k, s]) => stkBox(s, () => { $(".sheetbg")?.remove(); sendSticker(k); }))));
+  const box = h("div", {}), B = ["이모티콘", "이모지"].map((t, i) => h("button", { onclick: () => tab(i) }, t)), T = h("div", { className: "etab" }, ...B);
+  const tab = i => { B.forEach((b, x) => { b.className = x === i ? "on" : ""; b.setAttribute("aria-pressed", String(x === i)); }); box.replaceChildren(...(i ? emoBox() : [h("div", { className: "stks" }, ...Object.entries(STK).map(([k, s]) => stkBox(s, () => { $(".sheetbg")?.remove(); sendSticker(k); })))])); };
+  sheet(item("image", "사진·동영상", () => file.click()), T, box);
+  tab(0);
+}
+const EMO = "😊 😄 😆 😂 🤣 😍 🥰 😘 😋 😎 🤩 🥳 😉 😇 🤗 🤔 😅 😳 🥺 😢 😭 😤 😡 😱 😴 🥱 🤒 🤧 😷 🙄 😏 😝 👍 👎 👏 🙏 🙌 💪 ✌️ 👌 🤙 👋 🫶 🤝 ❤️ 🧡 💛 💚 💙 💜 💕 💖 🎉 🎂 🎁 🎄 🌸 🌹 ⭐ ✨ 🔥 ☀️ 🌙 ☔ ❄️ 🐱 🐶 🐰 🐥 🍚 🍜 🍗 🍕 🍎 ☕ 🍺 🚗 🏠 📞 💯".split(" ");
+const onlyEmoji = t => { try { return [...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(t.replace(/\s/g, ""))].every(x => /\p{Extended_Pictographic}/u.test(x.segment)) && [...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(t.replace(/\s/g, ""))].length <= 5; } catch { return false; } };
+function emoBox() { // 고른 이모지를 모았다가 한 번에 보낸다
+  let got = []; const see = h("span", {}), del = h("button", { className: "btn flat", onclick: () => { got.pop(); draw(); } }, "지우기"), go = h("button", { className: "btn", onclick: () => { $(".sheetbg")?.remove(); const m = draft("text", S.chat, { body: got.join(""), reply_to: S.reply?.id || null }); put(m); push(m); S.reply = null; replyBar(); } }, "보내기");
+  const draw = () => { see.textContent = got.join("") || "이모지를 골라 주세요"; see.className = got.length ? "" : "none"; del.disabled = go.disabled = !got.length; }; draw();
+  return [h("div", { className: "emos" }, ...EMO.map(e => h("button", { "aria-label": "이모지 " + e, onclick: () => { if (got.length < 30) got.push(e); draw(); } }, e))), h("div", { className: "emogo" }, see, del, go)];
 }
 function sendSticker(k) { const m = draft("text", S.chat, { body: `(이모티콘) ${STK[k].t}`, meta: { st: k }, reply_to: S.reply?.id || null }); put(m); push(m); S.reply = null; replyBar(); }
 function sendText() {

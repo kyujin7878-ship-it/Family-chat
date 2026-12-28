@@ -194,7 +194,7 @@ header h1{letter-spacing:-.02em}
 .day{background:#3a152666}.fld{background:#fff;border:0;box-shadow:inset 0 0 0 1px #ffd0e1}.cg.no,.cb.r{background:#f0557a}.sheet,.note{background:#fffafcf2}.badge,.tabs em{background:#ef4f86}
 .av{background-image:linear-gradient(150deg,#ffffff59,#fff0 65%);box-shadow:0 1px 4px #5c244026}
 .avv{display:grid;justify-items:center;gap:4px;flex:none;width:54px}.ver{font-size:calc(11px*var(--z,1));line-height:1.25;text-align:center;color:#8a5f70;white-space:nowrap}.ver.new{color:#c43d75}.side .row.fam,.side .row.fam:first-child,.side .row.fam:last-child{padding-top:6px;padding-bottom:6px}.side .row.fam:first-child{padding-top:10px}.side .row.fam:last-child{padding-bottom:9px}.side .row.fam .av{width:44px;height:44px;font-size:18px}
-.photo .side .row.fam{text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff}.photo .side .row.fam .av,.photo .side .row.fam .mot{text-shadow:none}.photo .side .row.fam p,.photo .side .ver{color:#5c2f43}.photo .side .ver.new{color:#b02060}
+.photo .side .row.fam{background:#ffffff40}.photo .side .row.fam:active{background:#ffffff80}.photo .side .row.fam b{color:#2b0d1b}.photo .side .row.fam .av,.photo .side .row.fam .mot{text-shadow:none}.photo .side .row.fam p,.photo .side .ver{color:#4a1b31}.photo .side .ver.new{color:#a3124f}
 /* 내가 쓴 말풍선: 밝은 핑크 화면에 어울리는 연초록 */
 :root{--out:#b9ecc3}.me .bub{background:linear-gradient(150deg,#d3f7d6,#a5e5b5);color:#16382a;box-shadow:0 1px 5px #1f6b4030}.me .bub a,.me .bub .men{color:#0f7a45}
 .alb{position:relative;width:min(264px,64vw);display:grid;gap:3px;border-radius:16px;overflow:hidden}.alb>div{display:flex;gap:3px}.alb .ph{flex:1;aspect-ratio:1;border-radius:0;background:#ffd6e5}

@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.81";
+const VERSION = "1.82";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -55,7 +55,7 @@ const summary = m => m.kind === "image" ? (m.body || "사진") : m.kind === "vid
 const color = m => COLORS[((parseInt(m?.login?.slice(6)) || 1) - 1) % COLORS.length];
 function avatar(chat, m) {
   if (chat === FAMILY) return h("div", { className: "av four" }, ...S.members.slice(0, 4).map(x => h("i", { style: { background: color(x) } }, x.name.slice(0, 1))));
-  const u = Pics.val.get("av-" + m?.id); return h("div", { className: "av", "data-u": m?.id || "", style: { background: color(m) } }, (m?.name || "?").trim().slice(0, 1), u && h("img", { className: "pf", src: u, alt: "" }));
+  const u = Pics.sm.get("av-" + m?.id) || Pics.val.get("av-" + m?.id); return h("div", { className: "av", "data-u": m?.id || "", style: { background: color(m) } }, (m?.name || "?").trim().slice(0, 1), u && h("img", { className: "pf", src: u, alt: "" }));
 }
 const online = uid => !!member(uid)?.active; // 접속 중 = 로그인한 상태. 앱을 꺼도 로그아웃하기 전까지는 접속 중이다
 
@@ -848,6 +848,8 @@ async function logout() { keep(null); await Call.leave(); await pushOff().catch(
 
 /* ---------- 프로필: 사진(av), 배경(pb), 한마디(st). 각자 자기 것만 바꾸고, 서버에는 암호문으로만 둔다 ---------- */
 const Pics = {
+  sm: new Map(), // 동그라미용으로 곱게 줄인 사진. 큰 사진을 폰이 바로 줄이면 거칠게 보인다
+  async fine(k, v) { try { const i = h("img", { src: v }); await i.decode(); let w = i.naturalWidth, x = i.naturalHeight, c = i; const K = 420 / Math.min(w, x); if (K < 1) { let z = 1; do { z = Math.max(K, z / 2); const n = h("canvas", { width: Math.round(w * z), height: Math.round(x * z) }), g = n.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, n.width, n.height); c = n; } while (z > K); const u = URL.createObjectURL(await new Promise(r => c.toBlob(r, "image/jpeg", .94))); if (this.val.get(k) !== v) return URL.revokeObjectURL(u); this.sm.set(k, u); for (const a of document.querySelectorAll(`.av[data-u="${k.slice(3)}"] .pf`)) a.src = u; } } catch { } },
   val: new Map(), cur: new Map(), // "av-사람" → 그림 주소나 글, 파일 이름
   box: () => sb.storage.from("media"),
   async list(pre) { const { data, error } = await this.box().list(FAMILY, { search: pre, limit: 100 }); if (error) throw error; return data.map(f => f.name).filter(n => n.startsWith(pre)); },
@@ -861,7 +863,7 @@ const Pics = {
   },
   put(k, n, v) { // 이미 화면에 있는 사진도 바로 바꾼다
     const old = this.val.get(k), uid = k.slice(3); if (n) { this.cur.set(k, n); this.val.set(k, v); } else { this.cur.delete(k); this.val.delete(k); } ls.set("a-prof", JSON.stringify(Object.fromEntries(this.cur)));
-    if (k.startsWith("av")) for (const a of document.querySelectorAll(`.av[data-u="${uid}"]`)) { a.querySelector(".pf")?.remove(); if (n) a.append(h("img", { className: "pf", src: v, alt: "" })); }
+    if (k.startsWith("av")) { this.sm.delete(k); if (n) this.fine(k, v); } if (k.startsWith("av")) for (const a of document.querySelectorAll(`.av[data-u="${uid}"]`)) { a.querySelector(".pf")?.remove(); if (n) a.append(h("img", { className: "pf", src: v, alt: "" })); }
     if ($(".pro")?.dataset.u === uid && member(uid)) whoPage(member(uid)); if (k.startsWith("st")) renderList(); if (/^blob:/.test(old || "")) setTimeout(() => URL.revokeObjectURL(old), 5000);
   },
   async load() {
@@ -907,11 +909,11 @@ const Bg = { // 암호화해서 비공개 저장소에 둔다. 공개된 앱 파
     const b = await Crypt.openFile(FAMILY, enc, "bg|" + n, "image/jpeg"); if (b.size < 50) { await this.base(); ls.set("a-bg", null); return; } /* 처음 그림으로 되돌렸다는 표시 */ this.show(URL.createObjectURL(b)); document.body.style.removeProperty("--py"); this.cur = n; ls.set("a-bg", n); this.native(n, b).catch(() => { });
   },
   async base() { // 기본 그림. 파일은 잠겨 있고, 여는 열쇠는 로그인한 가족만 서버에서 받는다
-    if (this.cur === "base") return; const url = "https://media.local/bg-3"; let c, enc, k = ls.get("a-bgk"); try { c = await caches.open("a-media"); enc = await (await c.match(url))?.arrayBuffer(); } catch { }
+    if (this.cur === "base") return; const url = "https://media.local/bg-4"; let c, enc, k = ls.get("a-bgk"); try { c = await caches.open("a-media"); enc = await (await c.match(url))?.arrayBuffer(); } catch { }
     if (!k) { const { data, error } = await sb.rpc("bg_key"); if (error || !data) throw error || 0; k = data; }
-    if (!enc) { const r = await fetch("bg3.bin"); if (!r.ok) throw 0; enc = await r.arrayBuffer(); try { await c?.put(url, new Response(enc)); } catch { } }
+    if (!enc) { const r = await fetch("bg4.bin"); if (!r.ok) throw 0; enc = await r.arrayBuffer(); try { await c?.put(url, new Response(enc)); } catch { } }
     const u = new Uint8Array(enc), key = await crypto.subtle.importKey("raw", b64(k), "AES-GCM", false, ["decrypt"]), out = await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.subarray(0, 12), additionalData: new TextEncoder().encode("a-bg-1") }, key, u.subarray(12));
-    const b = new Blob([out], { type: "image/jpeg" }); this.show(URL.createObjectURL(b)); document.body.style.setProperty("--py", "100%"); this.cur = "base"; ls.set("a-bgk", k); ls.set("a-bg", null); this.native("base3", b).catch(() => { });
+    const b = new Blob([out], { type: "image/jpeg" }); this.show(URL.createObjectURL(b)); document.body.style.setProperty("--py", "100%"); this.cur = "base"; ls.set("a-bgk", k); ls.set("a-bg", null); this.native("base4", b).catch(() => { });
   },
   async load() {
     if (!this.cur && ls.get("a-bg")) await this.open(ls.get("a-bg")).catch(() => { }); else if (!this.cur && ls.get("a-bgk")) await this.base().catch(() => { });
@@ -957,7 +959,9 @@ const Snow = {
     const step = t => {
       this.raf = requestAnimationFrame(step); if (document.hidden || t - last < 33) return; const dt = Math.min(.1, (t - last) / 1000); last = t; g.clearRect(0, 0, W, H);
       const dark = !!$(".phone,.view,.pro") || document.body.classList.contains("photo") && !$(".set,.gate,#intro");
+      const q = !dark || document.body.classList.contains("photo") ? $(".side .list .fam")?.parentElement : null, a0 = q?.firstElementChild?.getBoundingClientRect(), a1 = q?.lastElementChild?.getBoundingClientRect(), hide = a0?.width && !$(".set,.pro,.view,.phone,.sheetbg"); g.save(); if (hide) { g.beginPath(); g.rect(0, 0, W, H); g.roundRect ? g.roundRect(a0.left, a0.top, a0.width, a1.bottom - a0.top, 22) : g.rect(a0.left, a0.top, a0.width, a1.bottom - a0.top); g.clip("evenodd"); } // 눈은 가족 이름 뒤로 내린다
       for (const f of F) { f.y += f.v * dt; f.a += dt; if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; } const x = f.x + Math.sin(f.a) * f.w; g.fillStyle = dark ? "#fff" : "#f3b0c8"; g.globalAlpha = f.o * .3; g.beginPath(); g.arc(x, f.y, f.r * 1.9, 0, 6.3); g.fill(); g.globalAlpha = f.o; g.beginPath(); g.arc(x, f.y, f.r, 0, 6.3); g.fill(); }
+      g.restore();
     }; this.raf = requestAnimationFrame(step);
   },
 };

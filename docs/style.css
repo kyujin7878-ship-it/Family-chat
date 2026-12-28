@@ -226,3 +226,6 @@ header h1{letter-spacing:-.02em}
 @keyframes zoom{0%{transform:scale(1);animation-timing-function:cubic-bezier(.45,0,.3,1)}28%{transform:scale(1.085)}36%{transform:scale(1.058)}43%{transform:scale(1.074)}49%{transform:scale(1.066)}56%{transform:scale(1.069);animation-timing-function:cubic-bezier(.45,0,.3,1)}80%{transform:scale(1.002)}87%{transform:scale(1.022)}93%{transform:scale(1.006)}100%{transform:scale(1)}}
 .photo .side header,.photo .room header,.photo .tabs,.photo .foot{-webkit-backdrop-filter:none;backdrop-filter:none}
 @media (prefers-reduced-motion:reduce){.photo .main:not(.open)::before{animation:none}}
+/* 첫 화면의 위아래 바: 가족 표처럼 투명하게. 아래는 배경이 밝아도 글씨가 보이게 조금 진하게 */
+.photo .side header,.photo .side .tabs{background:#2b14223d;border-color:#ffffff40;box-shadow:none}.photo .side .tabs{background:#2b142280}
+.photo .side header h1,.photo .side header .ib,.photo .side .tabs button{color:#fff;text-shadow:0 1px 2px #1a0812cc}.photo .side .tabs button.on,.photo .side .fsub{color:#ffc4dc}.photo .side .tabs em{text-shadow:none}

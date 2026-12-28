@@ -1,5 +1,6 @@
 // 도헌이톡 이모티콘. 우리 가족만의 캐릭터 토깽이(분홍 토끼)와 삐약이(노란 병아리)를 직접 그렸다
 "use strict";
+const FIG = {};
 const STK = (() => {
   const L = "#6b3a4e", s = `stroke="${L}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"`, n = `fill="none" ${s}`;
   const heart = (x, y, k = 1, c = "#ff5c8f") => `<path transform="translate(${x} ${y}) scale(${k})" d="M0 9C-13-2-9-13-3.5-13-1-13 0-10 0-9 0-10 1-13 3.5-13 9-13 13-2 0 9Z" fill="${c}"/>`;
@@ -30,5 +31,23 @@ const STK = (() => {
     leave: ["출발~", "drive", bunny("joy", "open", "up") + car], home: ["다 왔어!", "hop", chick("joy", "open", "hi") + `<path d="M22 150l24-22 24 22v34H22z" fill="#ff9ab8" ${s}/><path d="M40 184v-18h12v18" fill="#fff" ${s}/>`], busy: ["바빠요", "shake", chick("dizzy", "flat", "down") + sweat], cong: ["축하해!", "hop", conf + bunny("joy", "open", "up")],
   };
   for (const [k, [t, m, g]] of Object.entries(D)) D[k] = { t, svg: `<svg viewBox="0 0 200 224" role="img" aria-label="이모티콘 ${t}"><g class="${m}" transform-origin="100 200"><g transform="translate(0 32)">${g}</g></g>${say(t)}</svg>` };
+  // 우리 가족 피규어. 그림은 잠긴 파일(fig.bin)에 있고, 로그인한 뒤 app.js 의 Fig 가 열어 FIG 에 넣는다
+  const hs = `<g>${heart(26, 74, 1.2)}${heart(176, 62, 1.5, "#ff8fb3")}${heart(182, 104, .9)}</g>`, st = `<g>${star(24, 72, 1.1)}${star(178, 64, 1.3)}${star(184, 110, .8)}</g>`, dish = `<g transform="translate(92 88) scale(.66)">${bowl}</g><g class="zz" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M150 172q-6-7 0-14t0-14M166 172q-6-7 0-14t0-14"/></g>`, zz2 = zz.replace("<g", '<g transform="translate(8 14)"');
+  const snow = [[22, 66], [40, 48], [164, 50], [184, 78], [16, 108], [188, 116]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${4 + i % 3}" fill="#fff" stroke="#bfe0ff" stroke-width="1.5"/>`).join(""), sun = `<g transform="translate(174 66)"><circle r="12" fill="#ffc83d"/><path d="M0-22v5M0 17v5M-22 0h5M17 0h5M-15-15l4 4M11 11l4 4M15-15l-4 4M-11 11l-4 4" stroke="#ffc83d" stroke-width="4" stroke-linecap="round"/></g>`, tears = `<g class="drip" fill="#7cc7ff"><path d="M28 78q-9 18 1 20 10-3-1-20zM176 74q-9 18 1 20 10-3-1-20z"/></g>`;
+  const auto = `<g transform="translate(98 110) scale(.52)"><path d="M56 142l14-30h54l18 30z" fill="#fff" ${s}/><path d="M97 112v30" ${n}/>${car}</g>`;
+  const F = { // 이름: [사람, 글자, 움직임, 꾸밈, 뒤에 놓을지]
+    d1: ["dad", "최고다!", "hop", st], d2: ["dad", "아빠 왔다~", "sway", hs], d3: ["dad", "밥 먹었니?", "sway", dish], d4: ["dad", "조심히 와", "sway", auto],
+    m1: ["mom", "사랑해~", "beat", hs], m2: ["mom", "밥 먹자!", "hop", dish], m3: ["mom", "보고 싶어", "sway", tears], m4: ["mom", "고생했어~", "sway", st],
+    k1: ["jin", "오케이!", "hop", st], k2: ["jin", "파이팅!", "shake", bang], k3: ["jin", "퇴근했어!", "hop", conf], k4: ["jin", "가는 중~", "drive", auto],
+    h1: ["hyo", "사랑해♥", "beat", hs], h2: ["hyo", "고마워~", "sway", st], h3: ["hyo", "ㅋㅋㅋㅋ", "shake", bang], h4: ["hyo", "뭐 해?", "sway", note],
+    b1: ["boy", "브이~!", "hop", st], b2: ["boy", "안녕!", "sway", sun], b3: ["boy", "신난다!", "hop", conf], b4: ["boy", "놀아 줘~", "shake", hs],
+    a1: ["all", "우리 가족 최고!", "hop", st], a2: ["all", "메리 크리스마스", "sway", snow], a3: ["all", "새해 복 많이!", "hop", conf], a4: ["all", "잘 자요~", "sway", zz2],
+  };
+  for (const [k, [who, t, m, g]] of Object.entries(F)) D["f_" + k] = {
+    t, fig: who, get svg() {
+      const u = FIG[who], b = who === "all" ? [2, 66, 196, 142.5] : [7, 41, 186, 181.8], im = u ? `<image href="${u}" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}"/>` : `<circle cx="100" cy="132" r="46" fill="#ffd9e6"/>`;
+      return `<svg viewBox="0 0 200 224" role="img" aria-label="이모티콘 ${t}"><g class="${m}" transform-origin="100 210">${im}</g>${g}${say(t, "#ff4f86", 32, who === "all" ? 27 : 30)}</svg>`;
+    }
+  };
   return D;
 })();

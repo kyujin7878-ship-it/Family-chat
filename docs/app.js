@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.74";
+const VERSION = "1.75";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -289,7 +289,7 @@ function renderRoom() {
     h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }, "back"), h("button", { className: "who", onclick: () => c === FAMILY ? muteMenu(c) : profile(other(c)) }, h("div", {}, h("b", {}, title(c), c === FAMILY && h("i", { className: "cnt" }, String(S.members.length))), h("small", { id: "sub" }))), ib("bell", "알림 설정", () => muteMenu(c)), ib("phone", "음성통화", () => c === FAMILY ? callMenu() : Call.start(c))),
     h("div", { className: "join", hidden: true }, h("span", {}, "음성통화 중이에요"), h("button", { className: "btn g", onclick: () => Call.join(c) }, "참여")),
     h("div", { className: "wrap" }, wall, down),
-    h("div", { className: "foot" }, h("div", { className: "mens", hidden: true }), h("div", { className: "rep", hidden: true }), h("div", { className: "bar" }, ib("plus", "사진·동영상 보내기", () => file.click()), file, h("div", { className: "fld" }, box), ib("send", "보내기", sendText, "send"))));
+    h("div", { className: "foot" }, h("div", { className: "mens", hidden: true }), h("div", { className: "rep", hidden: true }), h("div", { className: "bar" }, ib("plus", "사진·이모티콘 보내기", () => plusMenu(file)), file, h("div", { className: "fld" }, box), ib("send", "보내기", sendText, "send"))));
   R.ondragover = e => e.preventDefault(); R.ondrop = e => { e.preventDefault(); const f = [...e.dataTransfer.files]; if (f.length) preview(f); };
   headSub(); renderMsgs(); if (matchMedia("(pointer:fine)").matches) box.focus(); requestAnimationFrame(grow);
 }
@@ -365,6 +365,7 @@ function bubble(m, first, r, last) {
   const quote = m.reply_to && h("button", { className: "q", onclick: () => jump(m.reply_to) }, h("b", {}, (r ? member(r.author)?.name || "나간 가족" : "이전 메시지") + "에게 답장"), h("span", {}, r ? summary(r) : ""));
   const body = m.kind === "call" ? callNote(m)
     : pic ? h("div", { className: "pb" }, quote && h("div", { className: "bub" }, quote), photo(m), capOf(m) && h("div", { className: "bub" }, h("span", { className: "tx" }, linkify(capOf(m)))))
+      : stk(m) ? h("div", { className: "pb" }, quote && h("div", { className: "bub" }, quote), stkBox(stk(m)))
       : h("div", { className: "bub" + (callsMe(m) ? " called" : "") }, quote, h("span", { className: "tx" }, linkify(m.body)));
   if (!mine) el.append(first ? h("button", { className: "ma", "aria-label": (a?.name || "") + " 프로필", onclick: () => a && profile(a) }, avatar(null, a)) : h("div", { className: "ma" }));
   el.append(h("div", { className: "col" }, !mine && first && h("div", { className: "nm" }, a?.name || "나간 가족"), h("div", { className: "ln" }, body, side)));
@@ -392,7 +393,7 @@ async function mediaUrl(m, i = 0) { // 한 번 받은 파일은 암호문 그대
   })(); mem.set(id, p); p.catch(() => mem.delete(id)); return p;
 }
 const typeOf = (m, i) => album(m) ? (album(m)[i]?.[2] ? "image/gif" : "image/jpeg") : /^(image\/(jpeg|gif)|video\/[\w.-]+)$/.test(m.meta.type) ? m.meta.type : "application/octet-stream";
-const capOf = m => album(m) && m.body === `사진 ${album(m).length}장` ? "" : m.body; // 묶음의 자동 글은 말풍선으로 보이지 않는다
+const capOf = m => stk(m) ? "" : album(m) && m.body === `사진 ${album(m).length}장` ? "" : m.body; // 묶음의 자동 글은 말풍선으로 보이지 않는다
 function albumBox(m, al) { // 카톡처럼 한 줄에 두세 장씩
   const rows = [], box = h("div", { className: "alb" }); let n = al.length; while (n) { const k = n === 2 || n === 4 ? 2 : 3; rows.push(k); n -= k; }
   let i = 0; for (const k of rows) { const R = h("div", {}); for (let x = 0; x < k; x++, i++) { const a = i, b = h("button", { className: "ph", "aria-label": `사진 ${a + 1} 크게 보기`, onclick: () => { if (!m.state) viewer(m, a); } }), show = u => b.prepend(h("img", { src: u, alt: "사진" }));
@@ -501,6 +502,14 @@ function replyBar() { const b = $(".rep"), m = S.reply; if (!b) return; if (S.ed
 /* ---------- 보내기 ---------- */
 function draft(kind, chat, extra) { const last = list(chat).at(-1)?.created_at, now = new Date().toISOString(); return { id: uuid(), chat, author: S.me.id, kind, body: "", path: null, meta: {}, reply_to: null, created_at: last && last > now ? new Date(Date.parse(last) + 1).toISOString() : now, state: "sending", ...extra }; }
 function put(m) { S.msgs.set(m.chat, [...list(m.chat), m]); stick = true; renderMsgs(); renderList(); }
+/* ---------- 이모티콘 ---------- */
+const stk = m => m.kind === "text" && typeof m.meta?.st === "string" && Object.hasOwn(STK, m.meta.st) ? STK[m.meta.st] : null;
+const stkBox = (s, on) => { const t = h("template"); t.innerHTML = s.svg; return h(on ? "button" : "div", { className: "stk", "aria-label": "이모티콘 " + s.t, ...(on ? { onclick: on } : {}) }, t.content.firstElementChild); };
+function plusMenu(file) { // 위는 사진·동영상, 아래는 이모티콘. 이모티콘은 누르면 바로 보낸다
+  if (S.edit) endEdit(); $("#msg")?.blur();
+  sheet(item("image", "사진·동영상", () => file.click()), h("h2", {}, "이모티콘"), h("div", { className: "stks" }, ...Object.entries(STK).map(([k, s]) => stkBox(s, () => { $(".sheetbg")?.remove(); sendSticker(k); }))));
+}
+function sendSticker(k) { const m = draft("text", S.chat, { body: `(이모티콘) ${STK[k].t}`, meta: { st: k }, reply_to: S.reply?.id || null }); put(m); push(m); S.reply = null; replyBar(); }
 function sendText() {
   const b = $("#msg"), t = b.value.trim(); if (!t) return; if (S.edit) return saveEdit(S.edit, t);
   for (let i = 0; i < t.length; i += 4000) { const m = draft("text", S.chat, { body: t.slice(i, i + 4000), reply_to: i ? null : S.reply?.id || null }); put(m); push(m); }

@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.76";
+const VERSION = "1.77";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -903,14 +903,14 @@ const Bg = { // 암호화해서 비공개 저장소에 둔다. 공개된 앱 파
   async open(n) {
     if (n === this.cur) return; const key = "https://media.local/family/" + n; let c, enc; try { c = await caches.open("a-media"); enc = await (await c.match(key))?.blob(); } catch { }
     if (!enc) { const { data, error } = await this.box().download(FAMILY + "/" + n); if (error) throw error; enc = data; try { await c?.put(key, new Response(enc)); } catch { } }
-    const b = await Crypt.openFile(FAMILY, enc, "bg|" + n, "image/jpeg"); if (b.size < 50) { await this.base(); ls.set("a-bg", null); return; } /* 처음 그림으로 되돌렸다는 표시 */ this.show(URL.createObjectURL(b)); this.cur = n; ls.set("a-bg", n); this.native(n, b).catch(() => { });
+    const b = await Crypt.openFile(FAMILY, enc, "bg|" + n, "image/jpeg"); if (b.size < 50) { await this.base(); ls.set("a-bg", null); return; } /* 처음 그림으로 되돌렸다는 표시 */ this.show(URL.createObjectURL(b)); document.body.style.removeProperty("--py"); this.cur = n; ls.set("a-bg", n); this.native(n, b).catch(() => { });
   },
   async base() { // 기본 그림. 파일은 잠겨 있고, 여는 열쇠는 로그인한 가족만 서버에서 받는다
-    if (this.cur === "base") return; const url = "https://media.local/bg-1"; let c, enc, k = ls.get("a-bgk"); try { c = await caches.open("a-media"); enc = await (await c.match(url))?.arrayBuffer(); } catch { }
+    if (this.cur === "base") return; const url = "https://media.local/bg-2"; let c, enc, k = ls.get("a-bgk"); try { c = await caches.open("a-media"); enc = await (await c.match(url))?.arrayBuffer(); } catch { }
     if (!k) { const { data, error } = await sb.rpc("bg_key"); if (error || !data) throw error || 0; k = data; }
-    if (!enc) { const r = await fetch("bg.bin"); if (!r.ok) throw 0; enc = await r.arrayBuffer(); try { await c?.put(url, new Response(enc)); } catch { } }
+    if (!enc) { const r = await fetch("bg2.bin"); if (!r.ok) throw 0; enc = await r.arrayBuffer(); try { await c?.put(url, new Response(enc)); } catch { } }
     const u = new Uint8Array(enc), key = await crypto.subtle.importKey("raw", b64(k), "AES-GCM", false, ["decrypt"]), out = await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.subarray(0, 12), additionalData: new TextEncoder().encode("a-bg-1") }, key, u.subarray(12));
-    const b = new Blob([out], { type: "image/jpeg" }); this.show(URL.createObjectURL(b)); this.cur = "base"; ls.set("a-bgk", k); ls.set("a-bg", null); this.native("base", b).catch(() => { });
+    const b = new Blob([out], { type: "image/jpeg" }); this.show(URL.createObjectURL(b)); document.body.style.setProperty("--py", "100%"); this.cur = "base"; ls.set("a-bgk", k); ls.set("a-bg", null); this.native("base2", b).catch(() => { });
   },
   async load() {
     if (!this.cur && ls.get("a-bg")) await this.open(ls.get("a-bg")).catch(() => { }); else if (!this.cur && ls.get("a-bgk")) await this.base().catch(() => { });

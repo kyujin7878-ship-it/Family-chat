@@ -126,7 +126,7 @@ select.in{appearance:none;background:url("data:image/svg+xml,%3Csvg xmlns='http:
 /* 접속 표시: 녹색불은 접속 중, 빨간불은 접속 안 함 */
 .lamp{position:relative}.av.lamp::after{content:"";position:absolute;right:-3px;bottom:-3px;width:15px;height:15px;border-radius:50%;border:2.5px solid var(--bg);background:#e5484d}.av.lamp.on::after{background:#30c463;box-shadow:0 0 7px #30c463}
 /* 가족 배경 사진: 로그인한 뒤에만 불러온다 */
-.photo .main{background:linear-gradient(light-dark(#fff0,#00000040),light-dark(#fff0,#00000040)),var(--photo) center/cover}
+.photo .main{background:linear-gradient(light-dark(#fff0,#00000040),light-dark(#fff0,#00000040)),var(--photo) center var(--py,50%)/cover}
 .photo .side{background:none}
 .photo .row{background:light-dark(#ffeaf2cc,#47202fc2)}.photo .side header,.photo .room header,.photo .tabs,.photo .foot{background:light-dark(#ffdce8db,#451d2edb)}.photo .tip,.photo .join{background:light-dark(#ffe6eed1,#54283bd1)}.photo .sec{color:var(--ink)}
 .photo .room,.photo .pick,.photo .wall{background:none}
@@ -162,7 +162,7 @@ select.in{appearance:none;background:url("data:image/svg+xml,%3Csvg xmlns='http:
 @media(prefers-reduced-transparency:reduce){:root{--glass:var(--head);--blur:none}.bub{background:var(--in)}.me .bub{background:var(--out)}.sheet,.note{background:var(--bg)}}
 .how{margin:4px 22px 14px;padding-left:22px;display:grid;gap:10px;line-height:1.5}
 /* 전화 화면 뒤의 가족 사진. 얼굴이 가려지지 않게 통화 상대는 위쪽에 둔다 */
-.photo .phone{background:linear-gradient(#2a0d1fd9,#2a0d1f8c 34%,#2a0d1f26 52%,#2a0d1fb3 88%),var(--photo) center/cover}.photo .phone .faces{align-content:flex-start;padding-top:14px}.photo .phone .t,.photo .phone .s,.photo .phone .ctl{text-shadow:0 1px 6px #000a}
+.photo .phone{background:linear-gradient(#2a0d1fd9,#2a0d1f8c 34%,#2a0d1f26 52%,#2a0d1fb3 88%),var(--photo) center var(--py,50%)/cover}.photo .phone .faces{align-content:flex-start;padding-top:14px}.photo .phone .t,.photo .phone .s,.photo .phone .ctl{text-shadow:0 1px 6px #000a}
 .photo .phone .faces:has(.face:nth-child(3)){gap:8px;flex-wrap:nowrap;max-width:360px}.photo .phone .faces:has(.face:nth-child(3)) .face{width:76px}.photo .phone .faces:has(.face:nth-child(3)) .av{width:62px;height:62px;font-size:26px}
 .demos{padding:18px;display:grid;gap:10px}.demos small{color:var(--dim)}.note.demo{position:static;animation:none;margin:0 0 8px;max-width:none;width:100%}.note.demo>div:nth-child(2){flex:1}.note.demo .av{width:44px;height:44px;font-size:18px;flex:none}.note.demo .cg{width:38px;height:38px}.note.demo .cg svg{width:20px;height:20px}.cg.no{background:var(--red)}.cg.no svg{transform:rotate(135deg)}
 #intro{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding-bottom:8vh;background:radial-gradient(90% 55% at 50% 42%,light-dark(#ffd9e8,#6b2c4a),transparent),var(--bg);transition:opacity .35s}

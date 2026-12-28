@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.79";
+const VERSION = "1.80";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -133,7 +133,7 @@ async function enter() {
   if (S.me.ver !== VERSION) { S.me.ver = VERSION; sb.from("members").update({ ver: VERSION }).eq("id", S.me.id).then(() => { }, () => { }); }
   $(".login")?.remove(); $("#app").style.display = "";
   AN?.setKey(Crypt.text());
-  shell(); await sync(); listen(); route(); notifySetup(false); announce(); Bg.load(); takeShared();
+  shell(); await sync(); listen(); route(); notifySetup(false); announce(); Bg.load(); Fig.load(); takeShared();
 }
 function retryLater() { $("#app").replaceChildren(h("div", { className: "empty" }, "연결 중이에요…")); setTimeout(enter, 3000); }
 
@@ -507,10 +507,11 @@ const stk = m => m.kind === "text" && typeof m.meta?.st === "string" && Object.h
 const stkBox = (s, on) => { const t = h("template"); t.innerHTML = s.svg; return h(on ? "button" : "div", { className: "stk", "aria-label": "이모티콘 " + s.t, ...(on ? { onclick: on } : {}) }, t.content.firstElementChild); };
 function plusMenu(file) { // 위는 사진·동영상, 아래는 이모티콘. 이모티콘은 누르면 바로 보낸다
   if (S.edit) endEdit(); $("#msg")?.blur();
-  const box = h("div", {}), B = ["이모티콘", "이모지"].map((t, i) => h("button", { onclick: () => tab(i) }, t)), T = h("div", { className: "etab" }, ...B);
-  const tab = i => { B.forEach((b, x) => { b.className = x === i ? "on" : ""; b.setAttribute("aria-pressed", String(x === i)); }); box.replaceChildren(...(i ? emoBox() : [h("div", { className: "stks" }, ...Object.entries(STK).map(([k, s]) => stkBox(s, () => { $(".sheetbg")?.remove(); sendSticker(k); })))])); };
+  const box = h("div", {}), B = ["우리가족", "이모티콘", "이모지"].map((t, i) => h("button", { onclick: () => tab(i) }, t)), T = h("div", { className: "etab" }, ...B);
+  const grid = fig => h("div", { className: "stks" }, ...Object.entries(STK).filter(([, s]) => !!s.fig === fig).map(([k, s]) => stkBox(s, () => { $(".sheetbg")?.remove(); sendSticker(k); })));
+  let cur; const tab = i => { cur = i; B.forEach((b, x) => { b.className = x === i ? "on" : ""; b.setAttribute("aria-pressed", String(x === i)); }); box.replaceChildren(...(i === 2 ? emoBox() : [grid(i === 0)])); };
   sheet(item("image", "사진·동영상", () => file.click()), T, box);
-  tab(0);
+  tab(0); if (!FIG.a1) Fig.load().then(ok => { if (ok && cur === 0 && box.isConnected) tab(0); });
 }
 const EMO = "😊 😄 😆 😂 🤣 😍 🥰 😘 😋 😎 🤩 🥳 😉 😇 🤗 🤔 😅 😳 🥺 😢 😭 😤 😡 😱 😴 🥱 🤒 🤧 😷 🙄 😏 😝 👍 👎 👏 🙏 🙌 💪 ✌️ 👌 🤙 👋 🫶 🤝 ❤️ 🧡 💛 💚 💙 💜 💕 💖 🎉 🎂 🎁 🎄 🌸 🌹 ⭐ ✨ 🔥 ☀️ 🌙 ☔ ❄️ 🐱 🐶 🐰 🐥 🍚 🍜 🍗 🍕 🍎 ☕ 🍺 🚗 🏠 📞 💯".split(" ");
 const onlyEmoji = t => { try { return [...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(t.replace(/\s/g, ""))].every(x => /\p{Extended_Pictographic}/u.test(x.segment)) && [...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(t.replace(/\s/g, ""))].length <= 5; } catch { return false; } };
@@ -932,6 +933,18 @@ const Bg = { // 암호화해서 비공개 저장소에 둔다. 공개된 앱 파
   },
 };
 
+/* ---------- 우리 가족 이모티콘 ---------- */
+const Fig = { // 배경처럼 잠긴 파일이고, 같은 열쇠로 연다
+  load() { return this.p ||= this.open().then(() => { if (S.msgs.get(S.chat)?.some(m => stk(m)?.fig)) renderMsgs(); return true; }).catch(() => { this.p = null; return false; }); },
+  async open() {
+    const url = "https://media.local/fam-1"; let c, enc, k = ls.get("a-bgk"); try { c = await caches.open("a-media"); enc = await (await c.match(url))?.arrayBuffer(); } catch { }
+    if (!k) { const { data, error } = await sb.rpc("bg_key"); if (error || !data) throw error || 0; k = data; }
+    if (!enc) { const r = await fetch("fam.bin"); if (!r.ok) throw 0; enc = await r.arrayBuffer(); try { await c?.put(url, new Response(enc)); } catch { } }
+    const u = new Uint8Array(enc), key = await crypto.subtle.importKey("raw", b64(k), "AES-GCM", false, ["decrypt"]), out = await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.subarray(0, 12), additionalData: new TextEncoder().encode("a-fig-2") }, key, u.subarray(12));
+    for (const [n, v] of Object.entries(JSON.parse(new TextDecoder().decode(out)))) FIG[n] = URL.createObjectURL(new Blob([b64(v)], { type: "image/webp" }));
+  },
+};
+
 /* ---------- 눈 오는 효과 ---------- */
 const Snow = {
   on() { return ls.get("a-snow") !== "off"; },
@@ -954,12 +967,15 @@ addEventListener("resize", () => { if ($(".snow")) Snow.size(); });
 let reg;
 function showUpdate() { // 새 버전은 업데이트해야만 쓸 수 있게 화면을 막고, 새 앱 설치는 단추로만 알린다
   if (reg?.waiting && navigator.serviceWorker.controller) return gate();
-  if (S.upd && S.apk && !$(".upd")) document.body.append(h("button", { className: "upd", onclick: doUpdate }, h("i", {}, icon("save")), h("span", {}, "업데이트")));
+  if (S.upd && S.apk && !$(".upd")) document.body.append(updBtn());
 }
+const updBtn = () => h("button", { className: "upd", onclick: e => { e.stopPropagation(); doUpdate(); } }, h("i", {}, icon("save")), h("span", {}, "업데이트"));
+const goMain = () => { document.querySelectorAll(".sheetbg,.view").forEach(x => x.remove()); if (location.hash) location.replace("#"); };
 let gateT;
-function gate() { // 통화 중이거나 메시지를 보내는 중이면 끝난 뒤에 막는다. 전화는 막힌 화면 위로도 뜬다
-  clearInterval(gateT); const f = () => { const wait = Call.cur || Call.busy || [...S.msgs.values()].some(a => a.some(m => m.state === "sending")), G = $(".gate"); if (wait) return G && !G.classList.contains("busy") && G.remove(); if (G) return;
-    document.activeElement?.blur?.(); $(".upd")?.remove(); document.body.append(h("div", { className: "gate", role: "alertdialog", "aria-label": "업데이트" }, h("img", { src: "icon-192.png", alt: "" }), h("b", {}, "새 버전이 나왔어요"), h("p", {}, "업데이트해야 계속 쓸 수 있어요."), h("button", { className: "btn", onclick: doUpdate }, "업데이트"))); };
+function gate() { // 메인 화면은 그대로 보이고, 하단 가운데 업데이트 표시만 눌린다. 통화 중이거나 메시지를 보내는 중이면 끝난 뒤에 막는다. 전화는 막힌 화면 위로도 뜬다
+  clearInterval(gateT); const f = () => { const wait = Call.cur || Call.busy || [...S.msgs.values()].some(a => a.some(m => m.state === "sending")), G = $(".gate"); if (wait) return G && !G.classList.contains("busy") && G.remove(); if (G) return G.classList.contains("soft") && goMain();
+    document.activeElement?.blur?.(); $(".upd")?.remove(); try { if (S.chat && $("#msg") && !S.edit) S.drafts.set(S.chat, $("#msg").value); } catch { } goMain();
+    document.body.append(h("div", { className: "gate soft", role: "alertdialog", "aria-label": "업데이트", onclick: () => toast("아래 업데이트를 눌러 주세요.") }, updBtn())); };
   f(); gateT = setInterval(f, 1000);
 }
 async function checkUpdate() { try { await reg?.update(); const w = reg?.installing; if (w) await new Promise(r => { w.addEventListener("statechange", () => /installed|redundant/.test(w.state) && r()); setTimeout(r, 15000); }); } catch { } mark(); }
@@ -982,7 +998,7 @@ function apkInstall() {
 function doUpdate() {
   if (Call.cur) return toast("통화가 끝난 뒤 업데이트해 주세요.");
   if (S.apk && !reg?.waiting) return AN.install ? apkInstall() : apkGuide();
-  const G = $(".gate"); if (G) { G.classList.add("busy"); const b = G.querySelector(".btn"); b.disabled = true; b.textContent = "업데이트 중…"; }
+  const G = $(".gate"); if (G) { G.classList.add("busy"); const b = G.querySelector(".upd"); b.disabled = true; b.classList.add("busy"); b.querySelector("span").textContent = "업데이트 중…"; }
   try { if (S.chat && $("#msg") && !S.edit) S.drafts.set(S.chat, $("#msg").value); sessionStorage.setItem("a-drafts", JSON.stringify([...S.drafts])); } catch { } // 쓰던 글은 업데이트한 뒤에도 남긴다
   setTimeout(() => location.reload(), 10000); navigator.serviceWorker.addEventListener("controllerchange", () => location.reload()); if (reg?.waiting) reg.waiting.postMessage("update"); else location.reload();
 }
@@ -994,7 +1010,7 @@ async function setupSW() {
   navigator.serviceWorker.addEventListener("message", e => { const d = e.data; if (!d || !S.me) return;
     if (d.decline) return Call.decline(); if (d.open) goChat(d.open); if (d.answer) { if (Call.ringing?.chat === d.open || Call.active(d.open)) Call.join(d.open); else Call.auto = { c: d.open, t: Date.now() }; } }); setInterval(checkUpdate, cfg.url ? 5 * 60000 : 20000);
 }
-document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (S.me) { syncSoon(); markRead(); Bg.load(); } checkUpdate(); if (Call.cur) navigator.wakeLock?.request("screen").then(w => Call.wl = w).catch(() => { }); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (S.me) { syncSoon(); markRead(); Bg.load(); Fig.load(); } checkUpdate(); if (Call.cur) navigator.wakeLock?.request("screen").then(w => Call.wl = w).catch(() => { }); });
 addEventListener("online", syncSoon);
 
 /* ---------- 시작 ---------- */

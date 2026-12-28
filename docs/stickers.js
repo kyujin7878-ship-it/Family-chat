@@ -1,5 +1,6 @@
 // 도헌이톡 이모티콘. 우리 가족만의 캐릭터 토깽이(분홍 토끼)와 삐약이(노란 병아리)를 직접 그렸다
 "use strict";
+const FIG = {};
 const STK = (() => {
   const L = "#6b3a4e", s = `stroke="${L}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"`, n = `fill="none" ${s}`;
   const heart = (x, y, k = 1, c = "#ff5c8f") => `<path transform="translate(${x} ${y}) scale(${k})" d="M0 9C-13-2-9-13-3.5-13-1-13 0-10 0-9 0-10 1-13 3.5-13 9-13 13-2 0 9Z" fill="${c}"/>`;
@@ -30,5 +31,8 @@ const STK = (() => {
     leave: ["출발~", "drive", bunny("joy", "open", "up") + car], home: ["다 왔어!", "hop", chick("joy", "open", "hi") + `<path d="M22 150l24-22 24 22v34H22z" fill="#ff9ab8" ${s}/><path d="M40 184v-18h12v18" fill="#fff" ${s}/>`], busy: ["바빠요", "shake", chick("dizzy", "flat", "down") + sweat], cong: ["축하해!", "hop", conf + bunny("joy", "open", "up")],
   };
   for (const [k, [t, m, g]] of Object.entries(D)) D[k] = { t, svg: `<svg viewBox="0 0 200 224" role="img" aria-label="이모티콘 ${t}"><g class="${m}" transform-origin="100 200"><g transform="translate(0 32)">${g}</g></g>${say(t)}</svg>` };
+  // 우리 가족 이모티콘. 그림은 잠긴 파일(fam.bin)에 있고, 로그인한 뒤 app.js 의 Fig 가 열어 FIG 에 넣는다
+  const F = { a1: ["최고!", "hop"], a2: ["좋아~", "sway"], a3: ["사랑해", "beat"], a4: ["화이팅!", "hop"], a5: ["신난다!", "hop"], a6: ["우리 가족 최고!", "hop"], b1: ["감사합니다!", "sway"], b2: ["오케이!", "hop"], b3: ["밥 먹었어?", "sway"], b4: ["헐! 대박", "shake"], b5: ["잘 자요~", "sway"], b6: ["오늘도 화이팅!", "hop"], c1: ["ㅋㅋㅋ 웃겨", "shake"], c2: ["든든해!", "beat"], c3: ["축하해", "hop"], c4: ["부탁해요~", "sway"], c5: ["알라뷰", "beat"], c6: ["행복하자!", "hop"] };
+  for (const [k, [t, m]] of Object.entries(F)) D["g_" + k] = { t, fig: k, get svg() { return `<svg viewBox="0 0 200 200" role="img" aria-label="이모티콘 ${t}"><g class="${m}" transform-origin="100 195">${FIG[k] ? `<image href="${FIG[k]}" x="0" y="0" width="200" height="200"/>` : `<circle cx="100" cy="100" r="50" fill="#ffd9e6"/>`}</g></svg>`; } };
   return D;
 })();

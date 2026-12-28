@@ -17,9 +17,9 @@ Deno.serve(async () => {
     else { const { error } = await db.from("app_secret").insert({ k: "news", v }); if (error) return out({ version: v, sent: 0 }); }
     await db.from("app_secret").upsert({ k: "version", v }); // 앱이 같은 알림을 또 보내지 않게
     const { data: key } = await db.from("app_secret").select("v").eq("k", "vapid").maybeSingle(), k = JSON.parse(key!.v);
-    const { data: subs } = await db.from("push_subs").select("endpoint,sub,prefs"), note = String(j.notes || "").slice(0, 60);
+    const { data: subs } = await db.from("push_subs").select("endpoint,sub,prefs");
     const r = await Promise.all((subs || []).map(async (s: any) => { try {
-      const d = webpush.generateRequestDetails(s.sub, JSON.stringify({ type: "update", title: "헌이네톡 업데이트", body: `새 버전 ${v}이 나왔어요${note ? ": " + note : ""}. 앱을 열어 업데이트를 눌러 주세요.`, silent: s.prefs?.sound === false, t: Date.now() }), { TTL: 86400, urgency: "high", vapidDetails: { subject: "mailto:admin@a-messenger.invalid", publicKey: k.publicKey, privateKey: k.privateKey } });
+      const d = webpush.generateRequestDetails(s.sub, JSON.stringify({ type: "update", title: `도헌이톡 v${v} 업데이트`, body: "", silent: s.prefs?.sound === false, t: Date.now() }), { TTL: 86400, urgency: "high", vapidDetails: { subject: "mailto:admin@a-messenger.invalid", publicKey: k.publicKey, privateKey: k.privateKey } });
       const x = await fetch(d.endpoint, { method: "POST", headers: d.headers as any, body: d.body as any }); return x.ok ? 1 : 0; } catch { return 0; } }));
     return out({ version: v, phones: r.length, sent: r.reduce((a: number, b: number) => a + b, 0) });
   } catch (e) { return out({ error: (e as Error).message }); }

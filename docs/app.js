@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.82";
+const VERSION = "1.83";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -973,9 +973,9 @@ function showUpdate() { // 새 버전은 업데이트해야만 쓸 수 있게 �
   if (reg?.waiting && navigator.serviceWorker.controller) return gate();
   if (S.upd && S.apk && !$(".upd")) document.body.append(updBtn());
 }
-const updBtn = () => { // 위쪽 말풍선에는 내 버전 뒤로 바뀐 내용을 새 것부터 다섯 줄까지 보여 준다
-  const say = h("div", { className: "say", hidden: true }), b = h("button", { className: "upd", onclick: e => { e.stopPropagation(); doUpdate(); } }, say, h("i", {}, icon("sync")), h("span", {}, "업데이트"));
-  fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(v => { const n = x => +String(x).split(".")[1] || 0, L = Object.keys(v.log || {}).filter(k => n(k) > n(VERSION)).sort((x, y) => n(y) - n(x)).flatMap(k => v.log[k]).slice(0, 5); if (!L.length && v.notes && v.version !== VERSION) L.push(v.notes); if (L.length) { say.append(h("b", {}, "이렇게 바뀌어요 🎁"), ...L.map(t => h("p", {}, t))); say.hidden = false; } }).catch(() => { });
+const updBtn = () => { // 글자 없이 도는 화살표만 두고, 그 밑 말풍선에 내 버전 뒤로 바뀐 내용을 새 것부터 네 줄까지 요약한다
+  const say = h("div", { className: "say", hidden: true }), b = h("button", { className: "upd", "aria-label": "업데이트", onclick: e => { e.stopPropagation(); doUpdate(); } }, h("i", {}, icon("sync")), say);
+  fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(v => { const n = x => +String(x).split(".")[1] || 0, L = Object.keys(v.log || {}).filter(k => n(k) > n(VERSION)).sort((x, y) => n(y) - n(x)).flatMap(k => v.log[k]).slice(0, 4); if (!L.length && v.notes && v.version !== VERSION) L.push(v.notes); if (L.length || v.version !== VERSION) { say.append(v.version !== VERSION ? h("b", {}, `v${VERSION} → v${v.version}`) : "", ...L.map(t => h("p", {}, t))); say.hidden = false; } }).catch(() => { });
   return b;
 };
 const goMain = () => { document.querySelectorAll(".sheetbg,.view").forEach(x => x.remove()); if (location.hash) location.replace("#"); };
@@ -983,7 +983,7 @@ let gateT;
 function gate() { // 메인 화면은 그대로 보이고, 하단 가운데 업데이트 표시만 눌린다. 통화 중이거나 메시지를 보내는 중이면 끝난 뒤에 막는다. 전화는 막힌 화면 위로도 뜬다
   clearInterval(gateT); const f = () => { const wait = Call.cur || Call.busy || [...S.msgs.values()].some(a => a.some(m => m.state === "sending")), G = $(".gate"); if (wait) return G && !G.classList.contains("busy") && G.remove(); if (G) return G.classList.contains("soft") && goMain();
     document.activeElement?.blur?.(); $(".upd")?.remove(); try { if (S.chat && $("#msg") && !S.edit) S.drafts.set(S.chat, $("#msg").value); } catch { } goMain();
-    document.body.append(h("div", { className: "gate soft", role: "alertdialog", "aria-label": "업데이트", onclick: () => toast("아래 업데이트를 눌러 주세요.") }, updBtn())); };
+    document.body.append(h("div", { className: "gate soft", role: "alertdialog", "aria-label": "업데이트", onclick: () => toast("동그란 화살표를 눌러 주세요.") }, updBtn())); };
   f(); gateT = setInterval(f, 1000);
 }
 async function checkUpdate() { try { await reg?.update(); const w = reg?.installing; if (w) await new Promise(r => { w.addEventListener("statechange", () => /installed|redundant/.test(w.state) && r()); setTimeout(r, 15000); }); } catch { } mark(); }
@@ -1006,11 +1006,11 @@ function apkInstall() {
 function doUpdate() {
   if (Call.cur) return toast("통화가 끝난 뒤 업데이트해 주세요.");
   if (S.apk && !reg?.waiting) return AN.install ? apkInstall() : apkGuide();
-  const G = $(".gate"); if (G) { G.classList.add("busy"); const b = G.querySelector(".upd"); b.disabled = true; b.classList.add("busy"); b.querySelector("span").textContent = "업데이트 중…"; }
+  const G = $(".gate"); if (G) { G.classList.add("busy"); const b = G.querySelector(".upd"); b.disabled = true; b.classList.add("busy"); }
   try { if (S.chat && $("#msg") && !S.edit) S.drafts.set(S.chat, $("#msg").value); sessionStorage.setItem("a-drafts", JSON.stringify([...S.drafts])); } catch { } // 쓰던 글은 업데이트한 뒤에도 남긴다
   setTimeout(() => location.reload(), 10000); navigator.serviceWorker.addEventListener("controllerchange", () => location.reload()); if (reg?.waiting) reg.waiting.postMessage("update"); else location.reload();
 }
-async function announce() { try { if (S.me) { const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json(); if (AN && v.apk > AN.version() && Date.now() - (ls.get("a-apklater") || 0) > 86400000) { S.apk = true; S.upd = true; showUpdate(); if (!reg?.waiting && !Call.cur && !Call.ringing && !$(".sheetbg,.view")) doUpdate(); } await fn("announce", { version: v.version }); } } catch { } }
+async function announce() { try { if (S.me) { const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json(); if (AN && v.apk > AN.version() && Date.now() - (ls.get("a-apklater") || 0) > 86400000) { S.apk = true; S.upd = true; showUpdate(); if (!reg?.waiting && !Call.cur && !Call.ringing && !$(".sheetbg,.view")) doUpdate(); } } } catch { } }
 async function setupSW() {
   if (!("serviceWorker" in navigator)) return;
   try { reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }); } catch { return; }

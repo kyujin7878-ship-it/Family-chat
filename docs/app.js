@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.91";
+const VERSION = "1.92";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -339,7 +339,7 @@ function renderMsgs() {
   const own = chats().filter(x => x !== c).flatMap(x => list(x).filter(m => m.kind === "call" && (!from || m.created_at > from)));
   const L = own.length ? [...base, ...own].sort((a, b) => a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0) : base, min = m => m.created_at && hm(m.created_at) + dayKey(m.created_at);
   for (const [i, m] of L.entries()) {
-    if (dayKey(m.created_at) !== day) { day = dayKey(m.created_at); out.push(h("div", { className: "day" }, dayName(m.created_at))); prev = null; }
+    if (dayKey(m.created_at) !== day) { day = dayKey(m.created_at); out.push(h("div", { className: "day dl", role: "separator" }, h("span", {}, new Date(m.created_at).toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "long" })))); prev = null; }
     const first = !prev || prev.author !== m.author || min(prev) !== min(m), nx = L[i + 1], last = !nx || nx.author !== m.author || min(nx) !== min(m);
     const r = m.reply_to && list(c).find(x => x.id === m.reply_to);
     const sig = [m.state, m.created_at, first, last, left(m), member(m.author)?.name, m.edited ? m.body : "", r ? 1 : 0, r?.edited ? r.body : ""].join();

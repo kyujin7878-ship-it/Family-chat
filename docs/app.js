@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.90";
+const VERSION = "1.91";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -466,6 +466,23 @@ async function takeShared() {
 }
 window.onShare = () => takeShared();
 
+/* ---------- 최근 사진 (새 앱에서만): + 를 누르면 폰의 새 사진이 바로 보이고, 고른 순서대로 보낸다 ---------- */
+const Recent = {
+  turn: 0,
+  box() {
+    if (!AN?.recentOk) return null; const B = h("div", { className: "recent" }), fill = () => {
+      const ok = AN.recentOk(); if (ok === "no") return B.replaceChildren(h("button", { className: "ask", onclick: () => AN.askRecent() }, h("b", {}, "최근 사진 보기"), h("small", {}, "누르고 ‘모두 허용’을 골라 주세요. 한 번만 하면 돼요.")));
+      let list = []; try { list = JSON.parse(AN.recent(60)); } catch { } const turn = ++this.turn, sel = [], send = h("button", { className: "btn", hidden: true, onclick: () => { if (AN.recentPick(sel.join(","))) { $(".sheetbg")?.remove(); takeShared(); } } }), im = [];
+      const mark = () => { im.forEach((b, i) => { const n = sel.indexOf(i) + 1; b.classList.toggle("on", n > 0); b.setAttribute("aria-pressed", String(n > 0)); b.lastChild.textContent = n || ""; }); send.hidden = !sel.length; send.textContent = `${sel.length}개 보내기`; };
+      const row = h("div", { className: "rrow" }, ...list.map((x, i) => im[i] = h("button", { "aria-label": x.v ? "최근 동영상" : "최근 사진", onclick: () => { const n = sel.indexOf(i); if (n >= 0) sel.splice(n, 1); else if (sel.length >= 30) return toast("한 번에 30개까지 고를 수 있어요."); else sel.push(i); mark(); } }, x.v ? h("small", {}, mmss(Math.round(x.d / 1000))) : "", h("i", {}))));
+      window.onThumb = (n, t, b) => { if (t !== turn || !im[n]) return; if (b) im[n].prepend(h("img", { src: "data:image/jpeg;base64," + b, alt: "" })); };
+      const see = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { see.unobserve(e.target); AN.recentThumb(im.indexOf(e.target), turn); } }), { root: row, rootMargin: "0px 400px" }); im.forEach(b => see.observe(b)); // 보이는 것부터 그린다
+      B.replaceChildren(h("div", { className: "rh" }, h("b", {}, "최근 사진"), ok === "some" && h("button", { onclick: () => AN.askRecent() }, "사진 더 고르기")), list.length ? row : h("p", {}, "사진이 없어요."), send);
+    };
+    fill(); window.onRecent = () => B.isConnected && fill(); return B;
+  },
+};
+
 /* ---------- 메뉴 ---------- */
 function sheet(...kids) { $(".sheetbg")?.remove(); const o = h("div", { className: "ov sheetbg", onclick: e => { if (e.target === o) o.remove(); } }, h("div", { className: "sheet", role: "dialog" }, ...kids));
   // 꾹 눌러 연 메뉴가 손을 떼는 순간 닫히거나 눌리지 않게, 메뉴가 뜬 뒤 새로 누른 것만 받는다
@@ -510,7 +527,7 @@ function plusMenu(file) { // 위는 사진·동영상, 아래는 이모티콘. �
   const box = h("div", {}), B = ["우리가족", "이모티콘", "이모지"].map((t, i) => h("button", { onclick: () => tab(i) }, t)), T = h("div", { className: "etab" }, ...B);
   const grid = fig => h("div", { className: "stks" }, ...Object.entries(STK).filter(([, s]) => !!s.fig === fig).map(([k, s]) => stkBox(s, () => { $(".sheetbg")?.remove(); sendSticker(k); })));
   let cur; const tab = i => { cur = i; B.forEach((b, x) => { b.className = x === i ? "on" : ""; b.setAttribute("aria-pressed", String(x === i)); }); box.replaceChildren(...(i === 2 ? emoBox() : [grid(i === 0)])); };
-  sheet(item("image", "사진·동영상", () => file.click()), T, box);
+  const pic = item("image", "사진·동영상", () => file.click()); pic.className = "it pic"; const R = Recent.box(); sheet(pic, R || "", T, box);
   tab(0); if (!FIG.a1) Fig.load().then(ok => { if (ok && cur === 0 && box.isConnected) tab(0); });
 }
 const EMO = "😊 😄 😆 😂 🤣 😍 🥰 😘 😋 😎 🤩 🥳 😉 😇 🤗 🤔 😅 😳 🥺 😢 😭 😤 😡 😱 😴 🥱 🤒 🤧 😷 🙄 😏 😝 👍 👎 👏 🙏 🙌 💪 ✌️ 👌 🤙 👋 🫶 🤝 ❤️ 🧡 💛 💚 💙 💜 💕 💖 🎉 🎂 🎁 🎄 🌸 🌹 ⭐ ✨ 🔥 ☀️ 🌙 ☔ ❄️ 🐱 🐶 🐰 🐥 🍚 🍜 🍗 🍕 🍎 ☕ 🍺 🚗 🏠 📞 💯".split(" ");

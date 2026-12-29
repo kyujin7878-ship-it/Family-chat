@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.93";
+const VERSION = "1.94";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -51,7 +51,7 @@ const other = chat => member(chat.split("_").find(i => i !== S.me.id));
 const title = chat => chat === FAMILY ? "헌이네톡방" : other(chat)?.name || "나간 가족";
 const callTitle = (chat, by) => chat === FAMILY ? (member(by)?.name || "가족") + " - 전체전화" : title(chat); // 엄마 - 전체전화
 const list = chat => S.msgs.get(chat) || [];
-const summary = m => m.kind === "image" ? (m.body || "사진") : m.kind === "video" ? (m.body || "동영상") : m.kind === "call" ? "보이스톡" : m.body;
+const summary = m => m.kind === "file" ? m.body : m.kind === "image" ? (m.body || "사진") : m.kind === "video" ? (m.body || "동영상") : m.kind === "call" ? "보이스톡" : m.body;
 const color = m => COLORS[((parseInt(m?.login?.slice(6)) || 1) - 1) % COLORS.length];
 function avatar(chat, m) {
   if (chat === FAMILY) return h("div", { className: "av four" }, ...S.members.slice(0, 4).map(x => h("i", { style: { background: color(x) } }, x.name.slice(0, 1))));
@@ -140,7 +140,7 @@ function retryLater() { $("#app").replaceChildren(h("div", { className: "empty" 
 /* ---------- 불러오기와 실시간 ---------- */
 const aad = m => [m.id, m.chat, m.author].join("|");
 async function dec(rows) { // 받은 암호문을 폰에서 푼다
-  return Promise.all(rows.map(async r => { if (r.kind === "call") return { ...r, author: r.meta?.by || r.author }; try { const o = await Crypt.openJson(r.chat, r.body, aad(r)); return { ...r, kind: ["image", "video"].includes(o.k) ? o.k : "text", body: String(o.b || ""), meta: o.m || {}, edited: !!o.e }; } catch { return { ...r, kind: "text", body: "풀 수 없는 메시지예요.", path: null, meta: {} }; } }));
+  return Promise.all(rows.map(async r => { if (r.kind === "call") return { ...r, author: r.meta?.by || r.author }; try { const o = await Crypt.openJson(r.chat, r.body, aad(r)); return { ...r, kind: ["image", "video", "file"].includes(o.k) ? o.k : "text", body: String(o.b || ""), meta: o.m || {}, edited: !!o.e }; } catch { return { ...r, kind: "text", body: "풀 수 없는 메시지예요.", path: null, meta: {} }; } }));
 }
 function merge(chat, rows) {
   const map = new Map(list(chat).map(m => [m.id, m]));
@@ -164,7 +164,7 @@ async function sync() {
     if (!S.more.has(c)) S.more.set(c, d.length === PAGE);
     merge(c, d);
   });
-  renderList(); renderMsgs(); markRead();
+  renderList(); renderMsgs(); markRead(); Box.load().catch(() => { });
 }
 let dbChan, syncT; const syncSoon = () => { clearTimeout(syncT); syncT = setTimeout(() => S.me && sync().catch(() => { }), 300); };
 function listen() {
@@ -179,11 +179,12 @@ function listen() {
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, async p => { const [m] = await dec([p.new]); if (list(m.chat).some(x => x.id === m.id)) { merge(m.chat, [m]); renderList(); if (m.chat === S.chat) renderMsgs(); } })
     .on("postgres_changes", { event: "DELETE", schema: "public", table: "messages" }, p => drop(p.old.id))
     .on("postgres_changes", { event: "*", schema: "public", table: "reads" }, p => { const r = p.new; if (!r?.chat) return; S.reads.set(r.chat + r.member, r.at); renderList(); if (r.chat === S.chat) renderMsgs(); })
+    .on("postgres_changes", { event: "*", schema: "public", table: "votes" }, p => { if (p.new?.c) Box.got(p.new); })
     .on("postgres_changes", { event: "*", schema: "public", table: "members" }, async () => { await sync(); openChans(); })
     .subscribe(s => { if (s === "SUBSCRIBED") { if (!first) syncSoon(); first = false; } });
   openChans();
 }
-function drop(id) { setTimeout(() => S.chat && renderMsgs()); for (const [c, l] of S.msgs) if (l.some(m => m.id === id)) { const x = l.find(m => m.id === id); if (x.path) caches.open("a-media").then(k => k.delete("https://media.local/" + x.path)).catch(() => { }); if (S.reply?.id === id) { S.reply = null; replyBar(); } if (S.edit?.id === id) endEdit(); S.msgs.set(c, l.filter(m => m.id !== id)); renderList(); if (c === S.chat) renderMsgs(); } }
+function drop(id) { if (Box.old) Box.old = Box.old.filter(m => m.id !== id); setTimeout(() => Box.redraw()); setTimeout(() => S.chat && renderMsgs()); for (const [c, l] of S.msgs) if (l.some(m => m.id === id)) { const x = l.find(m => m.id === id); if (x.path) caches.open("a-media").then(k => k.delete("https://media.local/" + x.path)).catch(() => { }); if (S.reply?.id === id) { S.reply = null; replyBar(); } if (S.edit?.id === id) endEdit(); S.msgs.set(c, l.filter(m => m.id !== id)); renderList(); if (c === S.chat) renderMsgs(); } }
 function openChans() {
   for (const c of chats()) {
     if (S.chans.has(c)) continue;
@@ -271,7 +272,7 @@ function route() {
   if (k.startsWith("answer-")) { Call.auto = { c: k.slice(7), t: Date.now() }; return location.replace("#" + (k.slice(7) === FAMILY ? FAMILY : "")); }
   $(".view")?.remove(); $(".set")?.remove(); $(".sheetbg")?.remove(); $(".pro")?.remove();
   if (k.startsWith("who-") && member(k.slice(4))) return whoPage(member(k.slice(4)));
-  if (k === "settings") return settings(); if (k === "notice") return noticePage(); if (k === "notice-show") return showPage(); if (k === "view") return viewPage(); if (k === "media") return mediaPage();
+  if (k === "settings") return settings(); if (k === "notice") return noticePage(); if (k === "notice-show") return showPage(); if (k === "view") return viewPage(); if (k === "media") return mediaPage(); if (k === "box") return Box.open(); if (k.startsWith("box-")) return Box.page(k.slice(4));
   const c = k === FAMILY ? k : null; // 개인톡은 없다. 1:1 은 통화만
   if (c === S.chat && (c || $(".pick"))) return;
   if (S.chat && $("#msg") && !S.edit) S.drafts.set(S.chat, $("#msg").value);
@@ -286,11 +287,13 @@ function renderRoom() {
   const wall = h("div", { className: "wall", onscroll: () => { stick = wall.scrollHeight - wall.scrollTop - wall.clientHeight < 80; down.hidden = stick; if (wall.scrollTop < 120) older(); } });
   const down = h("button", { className: "down", hidden: true, "aria-label": "맨 아래로", onclick: () => { stick = true; bottom(); } }, icon("down"));
   R.replaceChildren(
-    h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }, "back"), h("button", { className: "who", onclick: () => c === FAMILY ? muteMenu(c) : profile(other(c)) }, h("div", {}, h("b", {}, title(c), c === FAMILY && h("i", { className: "cnt" }, String(S.members.length))), h("small", { id: "sub" }))), ib("bell", "알림 설정", () => muteMenu(c)), ib("phone", "음성통화", () => c === FAMILY ? callMenu() : Call.start(c))),
+    h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }, "back"), h("button", { className: "who", onclick: () => c === FAMILY ? muteMenu(c) : profile(other(c)) }, h("div", {}, h("b", {}, title(c), c === FAMILY && h("i", { className: "cnt" }, String(S.members.length))), h("small", { id: "sub" }))), ib("bell", "알림 설정", () => muteMenu(c)), ib("phone", "음성통화", () => c === FAMILY ? callMenu() : Call.start(c)), c === FAMILY && ib("gear", "채팅방 메뉴", () => Box.go(""))),
+    h("div", { className: "bpin", hidden: true }),
     h("div", { className: "join", hidden: true }, h("span", {}, "음성통화 중이에요"), h("button", { className: "btn g", onclick: () => Call.join(c) }, "참여")),
     h("div", { className: "wrap" }, wall, down),
     h("div", { className: "foot" }, h("div", { className: "mens", hidden: true }), h("div", { className: "rep", hidden: true }), h("div", { className: "bar" }, ib("plus", "사진·이모티콘 보내기", () => plusMenu(file)), file, h("div", { className: "fld" }, box), ib("send", "보내기", sendText, "send"))));
   R.ondragover = e => e.preventDefault(); R.ondrop = e => { e.preventDefault(); const f = [...e.dataTransfer.files]; if (f.length) preview(f); };
+  if (c === FAMILY && !Box.old && S.more.get(c)) Box.all().then(() => Box.pin()).catch(() => { });
   headSub(); renderMsgs(); if (matchMedia("(pointer:fine)").matches) box.focus(); requestAnimationFrame(grow);
 }
 function grow(e) {
@@ -342,12 +345,12 @@ function renderMsgs() {
     if (dayKey(m.created_at) !== day) { day = dayKey(m.created_at); out.push(h("div", { className: "day dl", role: "separator" }, h("span", {}, new Date(m.created_at).toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "long" })))); prev = null; }
     const first = !prev || prev.author !== m.author || min(prev) !== min(m), nx = L[i + 1], last = !nx || nx.author !== m.author || min(nx) !== min(m);
     const r = m.reply_to && list(c).find(x => x.id === m.reply_to);
-    const sig = [m.state, m.created_at, first, last, left(m), member(m.author)?.name, m.edited ? m.body : "", r ? 1 : 0, r?.edited ? r.body : ""].join();
+    const sig = [m.state, m.created_at, first, last, left(m), member(m.author)?.name, m.edited ? m.body : "", r ? 1 : 0, r?.edited ? r.body : "", Box.sig(m)].join();
     let n = nodes.get(m.id); if (!n || n.sig !== sig) n = { sig, el: bubble(m, first, r, last) };
     keep.set(m.id, n); out.push(n.el); prev = m;
   }
   if (out.length === 1) out.push(h("div", { className: "day" }, "첫 메시지를 보내 보세요"));
-  nodes = keep;
+  nodes = keep; if (c === FAMILY) Box.pin();
   // 바뀐 것만 갈아 끼운다
   out.forEach((el, i) => { const cur = W.childNodes[i]; if (cur !== el) W.insertBefore(el, cur || null); }); while (W.childNodes.length > out.length) W.lastChild.remove();
   if (stick) bottom();
@@ -365,6 +368,8 @@ function bubble(m, first, r, last) {
   const quote = m.reply_to && h("button", { className: "q", onclick: () => jump(m.reply_to) }, h("b", {}, (r ? member(r.author)?.name || "나간 가족" : "이전 메시지") + "에게 답장"), h("span", {}, r ? summary(r) : ""));
   const body = m.kind === "call" ? callNote(m)
     : pic ? h("div", { className: "pb" }, quote && h("div", { className: "bub" }, quote), photo(m), capOf(m) && h("div", { className: "bub" }, h("span", { className: "tx" }, linkify(capOf(m)))))
+      : m.kind === "file" ? h("div", { className: "pb" }, Box.file(m))
+      : Box.of(m) ? h("div", { className: "pb" }, Box.card(m))
       : stk(m) ? h("div", { className: "pb" }, quote && h("div", { className: "bub" }, quote), stkBox(stk(m)))
       : h("div", { className: "bub" + (callsMe(m) ? " called" : "") + (!quote && m.body.length < 60 && onlyEmoji(m.body) ? " big" : "") }, quote, h("span", { className: "tx" }, linkify(m.body)));
   if (!mine) el.append(first ? h("button", { className: "ma", "aria-label": (a?.name || "") + " 프로필", onclick: () => a && profile(a) }, avatar(null, a)) : h("div", { className: "ma" }));
@@ -393,7 +398,7 @@ async function mediaUrl(m, i = 0) { // 한 번 받은 파일은 암호문 그대
   })(); mem.set(id, p); p.catch(() => mem.delete(id)); return p;
 }
 const typeOf = (m, i) => album(m) ? (album(m)[i]?.[2] ? "image/gif" : "image/jpeg") : /^(image\/(jpeg|gif)|video\/[\w.-]+)$/.test(m.meta.type) ? m.meta.type : "application/octet-stream";
-const capOf = m => stk(m) ? "" : album(m) && m.body === `사진 ${album(m).length}장` ? "" : m.body; // 묶음의 자동 글은 말풍선으로 보이지 않는다
+const capOf = m => stk(m) || m.kind === "file" || Box.of(m) ? "" : album(m) && m.body === `사진 ${album(m).length}장` ? "" : m.body; // 묶음의 자동 글은 말풍선으로 보이지 않는다
 function albumBox(m, al) { // 카톡처럼 한 줄에 두세 장씩
   const rows = [], box = h("div", { className: "alb" }); let n = al.length; while (n) { const k = n === 2 || n === 4 ? 2 : 3; rows.push(k); n -= k; }
   let i = 0; for (const k of rows) { const R = h("div", {}); for (let x = 0; x < k; x++, i++) { const a = i, b = h("button", { className: "ph", "aria-label": `사진 ${a + 1} 크게 보기`, onclick: () => { if (!m.state) viewer(m, a); } }), show = u => b.prepend(h("img", { src: u, alt: "사진" }));
@@ -504,6 +509,7 @@ function msgMenu(m) {
     item("reply", "답장", () => { if (S.edit) endEdit(); S.reply = m; replyBar(); $("#msg").focus(); }),
     m.chat === FAMILY && m.author !== S.me.id && member(m.author) && item("user", "멘션", () => mention(member(m.author).name)),
     (m.kind === "image" || m.kind === "video") && item("save", album(m) ? `사진 ${album(m).length}장 모두 저장` : "저장", () => save(m)),
+    m.kind === "file" && item("save", "파일 받기", () => Box.save(m)),
     capOf(m) && item("copy", "복사", () => navigator.clipboard.writeText(m.body).then(() => toast("복사했어요."))));
 }
 function ask(t, p, ok, go) { sheet(h("h2", {}, t), h("p", {}, p), h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn red", onclick: () => { $(".sheetbg").remove(); go(); } }, ok))); }
@@ -596,7 +602,7 @@ async function probeAlbum(m, g) {
   m.meta = { w: album[0]?.[0], h: album[0]?.[1], album };
 }
 function progress(m, p) { m.pct = p; const e = document.getElementById("p-" + m.id); if (e) e.textContent = p; }
-const ALBUM = 30, PART = 40 * 1048576, BIG = k => k === "video" ? "100MB 이하 영상만 업로드 가능해요." : "100MB 이하 사진만 업로드 가능해요.";
+const ALBUM = 30, PART = 40 * 1048576, BIG = k => k === "file" ? "100MB 이하 파일만 보낼 수 있어요." : k === "video" ? "100MB 이하 영상만 업로드 가능해요." : "100MB 이하 사진만 업로드 가능해요.";
 const partPath = (path, i) => i ? path + "." + i : path, album = m => { const a = m.meta?.album; return m.kind === "image" && Array.isArray(a) && a.length > 1 ? a.slice(0, ALBUM) : null; }, partsOf = m => album(m)?.length || Math.min(9, Math.max(1, +m.meta?.parts || 1)), partAad = (m, i) => "file|" + aad(m) + (partsOf(m) > 1 ? "|" + i : ""); // 조각마다 순서를 함께 잠근다
 async function uploadMedia(m) {
   if (m.path) return; const blob = m.blob || m.file, type = "application/octet-stream", size = m.blobs ? m.blobs.reduce((a, b) => a + b.size, 0) : blob.size;

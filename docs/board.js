@@ -118,7 +118,7 @@ const Box = {
   /* 공지는 채팅방 위에 붙는다 */
   pin() {
     const P = $(".bpin"); if (!P) return; const m = [...(this.old || []), ...list(FAMILY)].filter(x => !x.state && this.of(x)?.t === "notice").at(-1); P.hidden = !m || ls.get("a-pin") === m.id; if (P.hidden || P.dataset.id === m.id) return; P.dataset.id = m.id;
-    P.replaceChildren(h("button", { className: "bpt", onclick: () => this.show(m) }, this.ico("notice"), h("span", {}, this.of(m).title)), ib("close", "이 공지 접기", () => { ls.set("a-pin", m.id); P.hidden = true; }));
+    P.replaceChildren(h("button", { className: "bpt", onclick: () => this.show(m) }, this.ico("notice"), h("span", {}, h("b", {}, "공지) "), this.of(m).title)), ib("close", "이 공지 접기", () => { ls.set("a-pin", m.id); P.hidden = true; }));
   },
 
   /* 파일 */

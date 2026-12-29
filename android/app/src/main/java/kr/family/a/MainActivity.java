@@ -22,6 +22,7 @@ public class MainActivity extends Activity {
     private static MainActivity me; private WebView web; private ValueCallback<Uri[]> pick; private PermissionRequest mic; private boolean inCall; private Ringtone tune;
     private final Map<Integer, Object[]> saves = new HashMap<>(); private int saveId;
     private List<Uri> shared = new ArrayList<>(); private InputStream reading; // 다른 앱에서 공유받은 사진과 동영상
+    private List<Uri> recent = new ArrayList<>(); private final java.util.concurrent.ExecutorService thumbs = java.util.concurrent.Executors.newFixedThreadPool(3);
 
     static void js(String s) { new Handler(Looper.getMainLooper()).post(() -> { if (me != null) me.web.evaluateJavascript(s, null); }); }
 
@@ -78,7 +79,7 @@ public class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (takeShare(i)) { js("window.onShare&&onShare()"); return; } String h = hash(i); if (h.isEmpty()) return; if (h.startsWith("answer-")) { overLock(true); Ring.stop(this, null); } js("location.hash='" + h + "'"); }
     @Override protected void onResume() { super.onResume(); App.visible = true; web.onResume(); js("window.onNative&&onNative()"); NotificationManagerCompat.from(this).cancel("update", 1); }
     @Override protected void onPause() { App.visible = false; super.onPause(); }
-    @Override protected void onDestroy() { if (me == this) me = null; if (tune != null) tune.stop(); endCall(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (me == this) me = null; if (tune != null) tune.stop(); endCall(); thumbs.shutdownNow(); web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { web.evaluateJavascript("(()=>{const x=document.querySelector('.sheetbg,.view');if(x){x.remove();return 1}return location.hash.length>1?2:0})()", v -> { if ("0".equals(v)) moveTaskToBack(true); else if ("2".equals(v)) { if (web.canGoBack()) web.goBack(); else js("location.hash=''"); } }); }
 
     @Override protected void onActivityResult(int q, int r, Intent d) {
@@ -91,6 +92,8 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int q, String[] p, int[] g) {
         boolean ok = g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED;
         if (q == 2 && mic != null) { if (ok) mic.grant(mic.getResources()); else mic.deny(); mic = null; }
+        if (q == 6) { boolean any = false; for (int x : g) any |= x == PackageManager.PERMISSION_GRANTED; js("window.onRecent&&onRecent()"); // 두 번 거절하면 폰이 더는 묻지 않으므로 설정을 연다
+            if (!any && g.length > 0 && !shouldShowRequestPermissionRationale(p[0])) try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException e) { /* 없음 */ } }
         if (q == 1) { if (!ok && Build.VERSION.SDK_INT >= 33 && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())); js("window.onNative&&onNative()"); }
     }
     private void route(boolean loud) { // 기본은 귀에 대는 수화기, 블루투스나 이어폰이 있으면 그쪽
@@ -139,6 +142,30 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void stopSound() { runOnUiThread(() -> { if (tune != null) tune.stop(); tune = null; }); }
         @JavascriptInterface public void install() { runOnUiThread(() -> Updater.start(MainActivity.this)); } // 새 앱을 받아 바로 설치
         @JavascriptInterface public void openApk() { runOnUiThread(() -> outside(Uri.parse(BuildConfig.APK))); }
+        // 최근 사진: 폰의 새 사진과 동영상을 작은 그림으로 보여 주고, 고른 것만 공유받은 파일처럼 읽어 간다
+        @JavascriptInterface public String recentOk() { // yes 모두, some 고른 것만, no 아직
+            int v = Build.VERSION.SDK_INT; if (v < 33) return has(Manifest.permission.READ_EXTERNAL_STORAGE) ? "yes" : "no"; if (has(Manifest.permission.READ_MEDIA_IMAGES)) return "yes"; return v >= 34 && has(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) ? "some" : "no";
+        }
+        private boolean has(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
+        @JavascriptInterface public void askRecent() { runOnUiThread(() -> { int v = Build.VERSION.SDK_INT; requestPermissions(v >= 34 ? new String[]{Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED} : v == 33 ? new String[]{Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO} : new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, 6); }); }
+        @JavascriptInterface public String recent(int max) {
+            org.json.JSONArray a = new org.json.JSONArray(); if (recentOk().equals("no")) return "[]"; List<Uri> l = new ArrayList<>(); Uri all = MediaStore.Files.getContentUri("external");
+            try (android.database.Cursor c = getContentResolver().query(all, new String[]{"_id", "media_type", "duration"}, "media_type IN (1,3) AND _size>0", null, "date_added DESC, _id DESC")) {
+                while (c != null && c.moveToNext() && l.size() < Math.min(max, 200)) { boolean v = c.getInt(1) == 3; l.add(ContentUris.withAppendedId(v ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c.getLong(0))); a.put(new org.json.JSONObject().put("v", v ? 1 : 0).put("d", c.getLong(2))); }
+            } catch (Exception e) { android.util.Log.w("recent", e); }
+            synchronized (MainActivity.this) { recent = l; } android.util.Log.i("recent", "list " + l.size()); return a.toString();
+        }
+        @JavascriptInterface public void recentThumb(int n, int turn) { // 준비되면 onThumb 으로 알려 준다
+            Uri u; synchronized (MainActivity.this) { if (n < 0 || n >= recent.size()) return; u = recent.get(n); }
+            thumbs.execute(() -> { String s = ""; try { android.graphics.Bitmap b = thumb(u); ByteArrayOutputStream o = new ByteArrayOutputStream(); b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 84, o); s = Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP); } catch (Exception | OutOfMemoryError e) { android.util.Log.w("recent", String.valueOf(e)); } android.util.Log.i("recent", "thumb " + s.length()); js("window.onThumb&&onThumb(" + n + "," + turn + ",'" + s + "')"); });
+        }
+        @SuppressWarnings("deprecation") private android.graphics.Bitmap thumb(Uri u) throws IOException {
+            if (Build.VERSION.SDK_INT >= 29) return getContentResolver().loadThumbnail(u, new android.util.Size(320, 320), null); long id = ContentUris.parseId(u);
+            android.graphics.Bitmap b = u.toString().contains("video") ? MediaStore.Video.Thumbnails.getThumbnail(getContentResolver(), id, 1, null) : MediaStore.Images.Thumbnails.getThumbnail(getContentResolver(), id, 1, null); if (b == null) throw new IOException("thumb"); return b;
+        }
+        @JavascriptInterface public int recentPick(String ids) { // "0,3,5" 고른 순서대로
+            if (ids == null || !ids.matches("\\d{1,3}(,\\d{1,3}){0,99}")) return 0; List<Uri> l = new ArrayList<>(); synchronized (MainActivity.this) { for (String s : ids.split(",")) { int n = Integer.parseInt(s); if (n < recent.size()) l.add(recent.get(n)); } shared = l; } return l.size();
+        }
         // 공유받은 파일 목록과 내용. 웹 화면이 조금씩 읽어 간다
         @JavascriptInterface public String shareList() {
             List<Uri> l; synchronized (MainActivity.this) { l = shared; } org.json.JSONArray a = new org.json.JSONArray();
@@ -155,7 +182,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public synchronized String shareRead() { // 빈 글자면 끝, null 이면 실패
             if (reading == null) return null; byte[] b = new byte[786432]; int n = 0;
-            try { while (n < b.length) { int r = reading.read(b, n, b.length - n); if (r < 0) break; n += r; } if (n == 0) { reading.close(); reading = null; return ""; } return Base64.encodeToString(b, 0, n, Base64.NO_WRAP); } catch (IOException | RuntimeException e) { reading = null; return null; }
+            try { while (n < b.length) { int r = reading.read(b, n, b.length - n); if (r < 0) break; n += r; } if (n == 0) { reading.close(); reading = null; return ""; } android.util.Log.i("recent", "read " + n); return Base64.encodeToString(b, 0, n, Base64.NO_WRAP); } catch (IOException | RuntimeException e) { reading = null; return null; }
         }
         @JavascriptInterface public void shareDone() { synchronized (MainActivity.this) { shared = new ArrayList<>(); } }
         @JavascriptInterface public int saveOpen(String name, String type) { // 갤러리의 '헌이네톡' 앨범으로

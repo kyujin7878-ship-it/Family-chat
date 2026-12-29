@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.99";
+const VERSION = "2.00";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -256,7 +256,8 @@ function whoPage(m) { // 가족 이름을 누르면: 프로필 사진, 배경, �
   old ? old.replaceWith(o) : document.body.append(o);
 }
 // 프로필 사진 아래의 버전. 최신이면 핑크, 아니면 회색 숫자. 버전을 알리지 않던 예전 앱은 숫자를 몰라 "업데이트 전"
-const verTag = m => { const v = m.id === S.me.id ? VERSION : m.ver, n = x => +String(x).split(".")[1] || 0, ok = v && n(v) >= Math.max(n(VERSION), ...S.members.map(x => n(x.ver))); return h("small", { className: "ver" + (ok ? " new" : "") }, v ? "v" + v : "업데이트 전"); };
+const vnum = x => String(x || 0).split(".").reduce((a, b) => a * 1000 + (+b || 0), 0); // 1.99 < 2.00
+const verTag = m => { const v = m.id === S.me.id ? VERSION : m.ver, ok = v && vnum(v) >= Math.max(vnum(VERSION), ...S.members.map(x => vnum(x.ver))); return h("small", { className: "ver" + (ok ? " new" : "") }, v ? "v" + v : "업데이트 전"); };
 function familyList(L) {
   const row = m => { const a = avatar(null, m); a.classList.add("lamp", m.id === S.me.id || online(m.id) ? "on" : "off"); return h("div", { className: "row fam", role: "button", tabIndex: 0, onkeydown: e => { if (e.key === "Enter" && e.target === e.currentTarget) profile(m); }, onclick: () => profile(m) }, h("div", { className: "avv" }, a, verTag(m)), h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : typingText(dm(m.id)) || (Call.active(dm(m.id)) || talking(m.id) ? "통화 중" : online(m.id) ? "접속 중" : ""))), Pics.val.get("st-" + m.id) && h("span", { className: "mot" }, Pics.val.get("st-" + m.id)), m.id !== S.me.id && h("button", { className: "fcall", type: "button", "aria-label": m.name + "에게 전화 걸기", onclick: e => { e.stopPropagation(); Call.start(dm(m.id)); } }, icon("phone"))); }; // 나에게는 전화 버튼이 없다
   // 늘 아빠·엄마·규진·효정 순서로. 아직 안 들어온 가족도 자리를 보여 준다
@@ -1020,17 +1021,21 @@ function showUpdate() { // 새 버전은 업데이트해야만 쓸 수 있게 �
   if (reg?.waiting && navigator.serviceWorker.controller) return gate();
   if (S.upd && S.apk && !$(".upd")) document.body.append(updBtn());
 }
-const updBtn = () => { // 글자 없이 도는 화살표만 두고, 그 밑 말풍선에 내 버전 뒤로 바뀐 내용을 새 것부터 네 줄까지 요약한다
-  const say = h("div", { className: "say", hidden: true }), b = h("button", { className: "upd", "aria-label": "업데이트", onclick: e => { e.stopPropagation(); doUpdate(true); } }, h("i", {}, icon("sync")), say);
-  fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(v => { const n = x => +String(x).split(".")[1] || 0, L = Object.keys(v.log || {}).filter(k => n(k) > n(VERSION)).sort((x, y) => n(y) - n(x)).flatMap(k => v.log[k]).slice(0, 4); if (!L.length && v.notes && v.version !== VERSION) L.push(v.notes); if (L.length || v.version !== VERSION) { say.append(v.version !== VERSION ? h("b", {}, `v${VERSION} → v${v.version}`) : "", ...L.map(t => h("p", {}, t))); say.hidden = false; } }).catch(() => { });
-  return b;
+async function newsOf() { // 새 버전 숫자와, 내 버전 뒤로 바뀐 내용을 새 것부터 네 줄까지
+  const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json(), g = v.log || {}; let L = Object.keys(g).filter(k => vnum(k) > vnum(VERSION)).sort((x, y) => vnum(y) - vnum(x)).flatMap(k => g[k]);
+  if (!L.length) L = g[v.version] || (v.notes ? [v.notes] : []); return { v: v.version, L: L.slice(0, 4) };
+}
+const updBtn = (go = () => doUpdate(true)) => h("button", { className: "upd", "aria-label": "업데이트", onclick: e => { e.stopPropagation(); go(); } }, h("i", {}, icon("sync")));
+const updTop = b => { // 업데이트 화면은 둘 다 맨 위에 안내 글, 그 아래 버전과 내용, 그 아래 마크
+  const t = h("div", { className: "say", hidden: true }), fill = (v, L) => { t.replaceChildren(h("b", {}, "v" + v), ...L.map(x => h("p", {}, x))); t.hidden = false; };
+  newsOf().then(x => fill(x.v, x.L)).catch(() => S.newv && fill(S.newv, [])); return [h("b", {}, "업데이트 버튼을 눌러주세요"), t, b];
 };
 const goMain = () => { document.querySelectorAll(".sheetbg,.view").forEach(x => x.remove()); if (location.hash) location.replace("#"); };
 let gateT;
-function gate() { // 가족 배경 위에 도는 화살표와 바뀐 내용을 보여 준다. 통화 중이거나 메시지를 보내는 중이면 끝난 뒤에 막는다. 전화는 막힌 화면 위로도 뜬다
+function gate() { // 가족 배경 위에 버전, 바뀐 내용, 도는 화살표를 보여 준다. 통화 중이거나 메시지를 보내는 중이면 끝난 뒤에 막는다. 전화는 막힌 화면 위로도 뜬다
   clearInterval(gateT); const f = () => { const wait = Call.cur || Call.busy || [...S.msgs.values()].some(a => a.some(m => m.state === "sending")), G = $(".gate"); if (wait) return G && !G.classList.contains("busy") && G.remove(); if (G) return G.classList.contains("soft") && goMain();
     document.activeElement?.blur?.(); $(".upd")?.remove(); try { if (S.chat && $("#msg") && !S.edit) S.drafts.set(S.chat, $("#msg").value); } catch { } goMain();
-    document.body.append(h("div", { className: "gate soft page", role: "alertdialog", "aria-label": "업데이트", onclick: () => toast("동그란 화살표를 눌러 주세요.") }, h("img", { className: "logo", src: "icon-192.png", alt: "" }), h("b", {}, "새 버전이 나왔어요"), updBtn())); };
+    document.body.append(h("div", { className: "gate soft page", role: "alertdialog", "aria-label": "업데이트", onclick: () => toast("동그란 화살표를 눌러 주세요.") }, ...updTop(updBtn()))); };
   f(); gateT = setInterval(f, 1000);
 }
 async function checkUpdate() { try { await reg?.update(); const w = reg?.installing; if (w) await new Promise(r => { w.addEventListener("statechange", () => /installed|redundant/.test(w.state) && r()); setTimeout(r, 15000); }); } catch { } mark(); }
@@ -1041,11 +1046,11 @@ function apkGuide() { // 스스로 설치하지 못하는 예전 앱에서만. �
     h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => later(0) }, "나중에"), h("button", { className: "btn", onclick: () => { later(82800000); AN.openApk(); } }, "업데이트")));
 }
 let instT, permWait = false; // 새 앱(8 이상)은 스스로 받아서 설치한다
-function apkInstall(start) { // 우리 배경 위에 새 버전 숫자와 도는 화살표만. 뒤로 가기를 누르면 닫히고, 첫 화면 아래에 화살표가 남는다
+function apkInstall(start) { // 우리 배경 위에 새 버전 숫자와 내용, 도는 화살표. 뒤로 가기를 누르면 닫히고, 첫 화면 아래에 화살표가 남는다
   $(".upd")?.remove(); $(".gate")?.remove(); document.activeElement?.blur?.();
-  const b = h("button", { className: "upd", "aria-label": "새 앱으로 업데이트", onclick: () => go() }, h("i", {}, icon("sync"))), again = () => { b.classList.remove("busy", "getting"); b.disabled = false; };
+  const b = updBtn(() => go()), again = () => { b.classList.remove("busy", "getting"); b.disabled = false; };
   const go = () => { if (Call.cur) return toast("통화가 끝난 뒤 업데이트해 주세요."); b.disabled = true; b.classList.add("busy"); clearTimeout(instT); instT = setTimeout(again, 60000); AN.install(); };
-  document.body.append(h("div", { className: "gate busy page app", role: "alertdialog", "aria-label": "업데이트" }, h("b", {}, "v" + (S.newv || VERSION)), b));
+  document.body.append(h("div", { className: "gate busy page app", role: "alertdialog", "aria-label": "업데이트" }, ...updTop(b)));
   if (location.hash !== "#app") location.hash ? location.replace("#app") : location.hash = "app";
   window.onInstall = (s, n) => { clearTimeout(instT); // 글 대신 화살표 둘레의 흰 고리로 얼마나 받았는지 보여 준다
     if (s === "down") { b.classList.add("getting"); b.style.setProperty("--p", n); instT = setTimeout(again, 60000); } else if (s === "install") { b.style.setProperty("--p", 100); instT = setTimeout(again, 60000); }

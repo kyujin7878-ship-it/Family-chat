@@ -25,7 +25,7 @@ public class RingActivity extends Activity {
     private void draw() {
         chat = getIntent().getStringExtra("chat"); String name = String.valueOf(getIntent().getStringExtra("name")); boolean all4 = "family".equals(chat);
         LinearLayout v = new LinearLayout(this); v.setOrientation(LinearLayout.VERTICAL); v.setGravity(Gravity.CENTER_HORIZONTAL); v.setPadding(dp(24), dp(84), dp(24), dp(64));
-        Bitmap photo = photo(); v.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, photo == null ? new int[]{0xFFD4668F, 0xFF93345F, 0xFF35122A} : new int[]{0xD92A0D1F, 0x992A0D1F, 0x262A0D1F, 0x332A0D1F, 0xCC2A0D1F}));
+        View shade = new View(this); Bitmap photo = photo(); shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, photo == null ? new int[]{0xFFD4668F, 0xFF93345F, 0xFF35122A} : new int[]{0xD92A0D1F, 0x992A0D1F, 0x262A0D1F, 0x332A0D1F, 0xCC2A0D1F}));
         TextView face = text(name.isEmpty() ? "" : name.substring(0, 1), 46, true); face.setPadding(0, 0, 0, 0); GradientDrawable g = new GradientDrawable(); g.setColor(0xFFC9678C); g.setCornerRadius(dp(42)); g.setStroke(dp(2), 0xB3FFFFFF); face.setBackground(g);
         v.addView(face, new LinearLayout.LayoutParams(dp(112), dp(112))); TextView n = text(all4 ? name + " - 전체전화" : name, all4 ? 32 : 40, true); n.setPadding(0, dp(18), 0, 0); v.addView(n); v.addView(text("전화가 왔어요", 19, false));
         v.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
@@ -33,8 +33,8 @@ public class RingActivity extends Activity {
         row.addView(button("거절", 0xFFF0557A, 135, false, x -> { sendBroadcast(new Intent(this, ActionReceiver.class).putExtra("chat", chat)); finish(); }), new LinearLayout.LayoutParams(0, -2, 1));
         row.addView(button("받기", 0xFF31B567, 0, true, x -> { startActivity(new Intent(this, MainActivity.class).putExtra("hash", "answer-" + chat).setData(android.net.Uri.parse("a:answer-" + chat)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Ring.stop(this, null); finish(); }), new LinearLayout.LayoutParams(0, -2, 1));
         v.addView(row, new LinearLayout.LayoutParams(-1, -2));
-        if (photo == null) { setContentView(v); return; }
-        FrameLayout all = new FrameLayout(this); ImageView p = new ImageView(this); p.setScaleType(ImageView.ScaleType.CENTER_CROP); p.setImageBitmap(photo); all.addView(p, new FrameLayout.LayoutParams(-1, -1)); all.addView(v, new FrameLayout.LayoutParams(-1, -1)); setContentView(all);
+        FrameLayout all = new FrameLayout(this); if (photo != null) { ImageView p = new ImageView(this); p.setScaleType(ImageView.ScaleType.CENTER_CROP); p.setImageBitmap(photo); all.addView(p, new FrameLayout.LayoutParams(-1, -1)); }
+        all.addView(shade, new FrameLayout.LayoutParams(-1, -1)); all.addView(new Twinkle(this), new FrameLayout.LayoutParams(-1, -1)); all.addView(v, new FrameLayout.LayoutParams(-1, -1)); setContentView(all);
     }
     /** 앱에서 쓰는 가족 배경 사진. 로그인하지 않은 폰에는 없다 */
     private Bitmap photo() {

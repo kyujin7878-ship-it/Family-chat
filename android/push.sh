@@ -41,10 +41,11 @@ adb logcat -c; adb shell am start -a android.intent.action.SEND -t image/png --e
 adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 5; for m in IMAGES VIDEO VISUAL_USER_SELECTED; do adb shell pm revoke $P android.permission.READ_MEDIA_$m 2>/dev/null; done; sleep 3; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 7; adb logcat -c
 adb shell am broadcast -n $P/.ActionReceiver -a recent >/dev/null; sleep 3; echo "RECENT DENIED: $(adb logcat -d -s recent | grep -cE 'thumb|read')"
 adb shell pm grant $P android.permission.READ_MEDIA_IMAGES; adb shell pm grant $P android.permission.READ_MEDIA_VIDEO; adb logcat -c; adb shell am broadcast -n $P/.ActionReceiver -a recent >/dev/null; sleep 5; adb logcat -d -s recent | tail -5; R=$(adb logcat -d -s recent | grep -cE "list [1-9]|thumb [1-9][0-9]{3}|read [1-9]"); echo "RECENT OK: $R"
+D=$(adb shell "cat /sdcard/Download/*/doc.txt" | tr -d "\r"); echo "DOC SAVED: $D"
 # 스스로 업데이트: 같은 열쇠로 서명한 앱을 앱이 직접 설치한다
 adb shell appops set $P REQUEST_INSTALL_PACKAGES allow; O=$(adb shell stat -c %u /data/data/$P); adb push test.apk /data/data/$P/cache/t.apk >/dev/null; adb shell chown $O:$O /data/data/$P/cache/t.apk; adb shell restorecon /data/data/$P/cache/t.apk
 B=$(adb shell dumpsys package $P | grep -m1 lastUpdateTime); adb logcat -c; adb shell am broadcast -a test -n $P/.Updater; sleep 15; shot update; A=$(adb shell dumpsys package $P | grep -m1 lastUpdateTime); echo "UPDATE: $B →$A"; adb logcat -d -s update | tail -4
 adb shell cmd statusbar expand-notifications; sleep 3; shot updated; adb shell cmd statusbar collapse; adb shell am start -W -n $P/.MainActivity; sleep 5; echo "REOPEN: $(adb shell pidof $P)"
 adb shell cat /data/data/$P/shared_prefs/a.xml | grep -o 'lastpush" value="[0-9]*'
 adb logcat -d | grep -E "FATAL|AndroidRuntime| A  *:|UnifiedPush|EmbeddedDistrib" | tail -20
-[ "$M" -ge 1 ] && [ "$C" -ge 1 ] && [[ "$T1" == *RingActivity* ]] && [[ "$T1E" != *RingActivity* ]] && [[ "$T2" == *RingActivity* ]] && [[ "$T3" == *MainActivity* ]] && [ "$U" = 0 ] && [ "$H" = 1 ] && [ "$R" = 3 ] && [ "$A" != "$B" ]
+[ "$M" -ge 1 ] && [ "$C" -ge 1 ] && [[ "$T1" == *RingActivity* ]] && [[ "$T1E" != *RingActivity* ]] && [[ "$T2" == *RingActivity* ]] && [[ "$T3" == *MainActivity* ]] && [ "$U" = 0 ] && [ "$H" = 1 ] && [ "$R" = 3 ] && [ "$D" = hello ] && [ "$A" != "$B" ]

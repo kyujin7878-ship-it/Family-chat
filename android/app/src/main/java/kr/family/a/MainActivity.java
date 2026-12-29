@@ -20,7 +20,7 @@ import java.util.*;
 
 public class MainActivity extends Activity {
     private static MainActivity me; private WebView web; private ValueCallback<Uri[]> pick; private PermissionRequest mic; private boolean inCall; private Ringtone tune;
-    private final Map<Integer, Object[]> saves = new HashMap<>(); private int saveId;
+    private final Map<Integer, Object[]> saves = new HashMap<>(), opened = new HashMap<>(); private int saveId;
     private List<Uri> shared = new ArrayList<>(); private InputStream reading; // 다른 앱에서 공유받은 사진과 동영상
     private List<Uri> recent = new ArrayList<>(); private final java.util.concurrent.ExecutorService thumbs = java.util.concurrent.Executors.newFixedThreadPool(3);
 
@@ -62,7 +62,8 @@ public class MainActivity extends Activity {
             }
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> c, FileChooserParams p) {
                 if (pick != null) pick.onReceiveValue(null); pick = c;
-                Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"}).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true); String[] t = p.getAcceptTypes();
+                if (t == null || t.length == 0 || !"*/*".equals(t[0])) i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"}); // 파일 보내기에서만 모든 파일
                 try { startActivityForResult(i, 3); } catch (ActivityNotFoundException e) { pick = null; return false; } return true;
             }
         });
@@ -186,10 +187,20 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void shareDone() { synchronized (MainActivity.this) { shared = new ArrayList<>(); } }
         @JavascriptInterface public int saveOpen(String name, String type) { // 갤러리의 '헌이네톡' 앨범으로
-            if (type == null || !type.matches("(image|video)/[\\w.+-]+")) return -1; boolean v = type.startsWith("video"); ContentValues c = new ContentValues(); c.put(MediaStore.MediaColumns.DISPLAY_NAME, name.replaceAll("[/\\\\]", "_")); c.put(MediaStore.MediaColumns.MIME_TYPE, type);
+            if (type == null || !type.matches("[\\w.+-]+/[\\w.+-]+")) return -1; if (!type.matches("(image|video)/.*")) return saveDoc(name, type); boolean v = type.startsWith("video"); ContentValues c = new ContentValues(); c.put(MediaStore.MediaColumns.DISPLAY_NAME, name.replaceAll("[/\\\\]", "_")); c.put(MediaStore.MediaColumns.MIME_TYPE, type);
             if (Build.VERSION.SDK_INT >= 29) { c.put(MediaStore.MediaColumns.RELATIVE_PATH, (v ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/헌이네톡"); c.put(MediaStore.MediaColumns.IS_PENDING, 1); }
             try { Uri u = getContentResolver().insert(v ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c); if (u == null) return -1; saves.put(++saveId, new Object[]{u, getContentResolver().openOutputStream(u)}); return saveId; } catch (Exception e) { return -1; }
         }
+        private int saveDoc(String name, String type) { // 받은 파일은 다운로드의 도헌이톡 폴더로
+            try {
+                String n = name.replaceAll("[/\\\\]", "_"); Uri u; OutputStream o;
+                if (Build.VERSION.SDK_INT >= 29) { ContentValues c = new ContentValues(); c.put(MediaStore.MediaColumns.DISPLAY_NAME, n); c.put(MediaStore.MediaColumns.MIME_TYPE, type); c.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/도헌이톡"); c.put(MediaStore.MediaColumns.IS_PENDING, 1); u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c); if (u == null) return -1; o = getContentResolver().openOutputStream(u); }
+                else return -1; // 안드로이드 9 이하
+                saves.put(++saveId, new Object[]{u, o}); opened.put(saveId, new Object[]{u, type}); return saveId;
+            } catch (Exception e) { android.util.Log.w("save", e); return -1; }
+        }
+        @JavascriptInterface public int saveOpenDoc(String name, String type) { return type != null && type.matches("[\\w.+-]+/[\\w.+-]+") ? saveDoc(name, type) : -1; }
+        @JavascriptInterface public void openSaved(int id) { Object[] s = opened.get(id); if (s != null) runOnUiThread(() -> { try { startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType((Uri) s[0], (String) s[1]).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); } catch (RuntimeException e) { js("toast('이 파일을 열 수 있는 앱이 없어요.')"); } }); }
         @JavascriptInterface public void saveWrite(int id, String b) { Object[] s = saves.get(id); if (s != null) try { ((OutputStream) s[1]).write(Base64.decode(b, Base64.DEFAULT)); } catch (IOException e) { saves.remove(id); } }
         @JavascriptInterface public boolean saveClose(int id) { Object[] s = saves.remove(id); if (s == null) return false; try { ((OutputStream) s[1]).close(); if (Build.VERSION.SDK_INT >= 29) { ContentValues c = new ContentValues(); c.put(MediaStore.MediaColumns.IS_PENDING, 0); getContentResolver().update((Uri) s[0], c, null, null); } return true; } catch (IOException e) { return false; } }
     }

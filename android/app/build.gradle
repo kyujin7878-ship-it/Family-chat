@@ -6,8 +6,8 @@ android {
         applicationId "kr.family.a"
         minSdk 26
         targetSdk 34
-        versionCode 12          // 폰 기능 자체를 고칠 때만 올리고, version.json 의 apk 도 같이 올린다
-        versionName "1.11"
+        versionCode 13          // 폰 기능 자체를 고칠 때만 올리고, version.json 의 apk 도 같이 올린다
+        versionName "1.12"
         buildConfigField "String", "HOME", "\"https://kyujin7878-ship-it.github.io/Family-chat/\""
         buildConfigField "String", "APK", "\"https://kyujin7878-ship-it.github.io/Family-chat/A.apk\""
     }

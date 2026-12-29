@@ -186,9 +186,9 @@ public class MainActivity extends Activity {
             try { while (n < b.length) { int r = reading.read(b, n, b.length - n); if (r < 0) break; n += r; } if (n == 0) { reading.close(); reading = null; return ""; } android.util.Log.i("recent", "read " + n); return Base64.encodeToString(b, 0, n, Base64.NO_WRAP); } catch (IOException | RuntimeException e) { reading = null; return null; }
         }
         @JavascriptInterface public void shareDone() { synchronized (MainActivity.this) { shared = new ArrayList<>(); } }
-        @JavascriptInterface public int saveOpen(String name, String type) { // 갤러리의 '헌이네톡' 앨범으로
+        @JavascriptInterface public int saveOpen(String name, String type) { // 갤러리의 도헌이톡 앨범으로
             if (type == null || !type.matches("[\\w.+-]+/[\\w.+-]+")) return -1; if (!type.matches("(image|video)/.*")) return saveDoc(name, type); boolean v = type.startsWith("video"); ContentValues c = new ContentValues(); c.put(MediaStore.MediaColumns.DISPLAY_NAME, name.replaceAll("[/\\\\]", "_")); c.put(MediaStore.MediaColumns.MIME_TYPE, type);
-            if (Build.VERSION.SDK_INT >= 29) { c.put(MediaStore.MediaColumns.RELATIVE_PATH, (v ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/헌이네톡"); c.put(MediaStore.MediaColumns.IS_PENDING, 1); }
+            if (Build.VERSION.SDK_INT >= 29) { c.put(MediaStore.MediaColumns.RELATIVE_PATH, (v ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/도헌이톡"); c.put(MediaStore.MediaColumns.IS_PENDING, 1); }
             try { Uri u = getContentResolver().insert(v ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c); if (u == null) return -1; saves.put(++saveId, new Object[]{u, getContentResolver().openOutputStream(u)}); return saveId; } catch (Exception e) { return -1; }
         }
         private int saveDoc(String name, String type) { // 받은 파일은 다운로드의 도헌이톡 폴더로

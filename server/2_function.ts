@@ -96,11 +96,11 @@ export async function handle(req: Request) {
         const { data: m } = await db.from("messages").select("*").eq("id", String(b.id)).maybeSingle();
         if (!m || m.author !== me.id) return out({ error: "없는 메시지예요." });
         // 내용은 암호문이라 서버도 모른다. 폰의 알림 처리기가 풀어서 보여 준다
-        return out({ sent: await push(others(m.chat), { type: "msg", chat: m.chat, id: m.id, author: me.id, name: me.name, title: m.chat === "family" ? "단톡방" : me.name, body: m.chat === "family" ? me.name + ": 새 메시지" : "새 메시지", ...(m.body.length < 2800 ? { c: m.body } : {}) }) });
+        return out({ sent: await push(others(m.chat), { type: "msg", chat: m.chat, id: m.id, author: me.id, name: me.name, title: m.chat === "family" ? "헌이네톡방" : me.name, body: m.chat === "family" ? me.name + ": 새 메시지" : "새 메시지", ...(m.body.length < 2800 ? { c: m.body } : {}) }) });
       }
       case "ring": {
         const chat = String(b.chat); if (!mine(chat)) return out({ error: "권한이 없어요." });
-        return out({ sent: await push(others(chat), { type: "call", chat, title: me.name + "님의 음성통화", body: chat === "family" ? "단톡방 통화 · 눌러서 받기" : "눌러서 받기" }, 45) });
+        return out({ sent: await push(others(chat), { type: "call", chat, title: me.name + "님의 음성통화", body: chat === "family" ? "전체전화 · 눌러서 받기" : "눌러서 받기" }, 45) });
       }
       case "unring": {
         const chat = String(b.chat); if (!mine(chat)) return out({ error: "권한이 없어요." });
@@ -122,7 +122,7 @@ export async function handle(req: Request) {
         const old = await get("version");
         if (old && !newer(v, old)) return out({ sent: 0 });
         await put("version", v);
-        return out({ sent: old ? await push(ids.filter((i: string) => i !== me.id), { type: "update", title: "헌이네톡 업데이트", body: `새 버전(${v})이 나왔어요. 앱 아래쪽 업데이트 버튼을 눌러 주세요.` }) : 0 });
+        return out({ sent: old ? await push(ids.filter((i: string) => i !== me.id), { type: "update", title: "도헌이톡 업데이트", body: `새 버전(${v})이 나왔어요. 앱 아래쪽 업데이트 버튼을 눌러 주세요.` }) : 0 });
       }
     }
     const setPw = async (uid: string) => {

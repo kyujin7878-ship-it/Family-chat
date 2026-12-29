@@ -38,7 +38,7 @@ public class PushService extends org.unifiedpush.android.connector.PushService {
                 nm.notify("update", 1, new NotificationCompat.Builder(this, App.channel(this, false)).setSmallIcon(R.drawable.badge).setColor(App.prefs(this).getInt("color", 0xFFC43D75)).setContentTitle(d.get("title")).setContentText(d.get("body")).setStyle(new NotificationCompat.BigTextStyle().bigText(d.get("body"))).setContentIntent(open(this, "", 1)).setAutoCancel(true).build()); return;
             }
             if (App.visible) return;
-            String name = show.equals("none") ? "헌이네톡" : d.getOrDefault("name", "가족"), text = "새 메시지", key = App.prefs(this).getString("key", "");
+            String name = show.equals("none") ? "도헌이톡" : d.getOrDefault("name", "가족"), text = "새 메시지", key = App.prefs(this).getString("key", "");
             if (show.equals("all") && d.get("c") != null && !key.isEmpty()) try {
                 JSONObject o = new JSONObject(Crypt.open(key, chat, d.get("c"), d.get("id") + "|" + chat + "|" + d.get("author"))); String b = o.optString("b"), k = o.optString("k");
                 text = !b.isEmpty() ? b : k.equals("image") ? "사진" : k.equals("video") ? "동영상" : text;

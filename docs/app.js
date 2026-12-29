@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.92";
+const VERSION = "1.93";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -712,7 +712,7 @@ const Call = {
     if (N.sound && AN?.playSound && !document.hidden) AN.playSound("call");
     const go = () => { if (AN && document.hidden) return; if (N.sound && !AN?.playSound) tone(660, 0, .35, .2), tone(830, .4, .35, .2), tone(660, .8, .35, .2); if (N.vib) navigator.vibrate?.([500, 250, 500]); }; go(); this.ringT = setInterval(go, 2200); this.ringEnd = setTimeout(() => { this.dismissed.add(p.call.id); this.stopRing(); }, Math.max(3000, 60000 - (Date.now() - p.call.at)));
     // 화면 전체에 크게 띄운다
-    $(".callin")?.remove(); $(".note")?.remove(); document.activeElement?.blur?.(); document.body.append(h("div", { className: "ov phone callin", role: "alertdialog", "aria-label": "걸려 온 통화" }, avatar(null, m), h("div", { className: "t" }, callTitle(c, m?.id)), h("p", { className: "s" }, "전화가 왔어요"), h("div", { className: "sp" }),
+    $(".callin")?.remove(); $(".note")?.remove(); document.activeElement?.blur?.(); document.body.append(h("div", { className: "ov phone callin", role: "alertdialog", "aria-label": "걸려 온 통화" }, twinkle(), avatar(null, m), h("div", { className: "t" }, callTitle(c, m?.id)), h("p", { className: "s" }, "전화가 왔어요"), h("div", { className: "sp" }),
       h("div", { className: "ctl" }, h("div", {}, h("button", { className: "cb r", "aria-label": "거절", onclick: () => this.decline() }, icon("phone")), "거절"), h("div", {}, h("button", { className: "cb g", "aria-label": "받기", onclick: () => this.join(c) }, icon("phone")), "받기"))));
   },
   stopRing() { if (!this.ringing) return; AN?.stopRing(); AN?.stopSound?.(); clearInterval(this.ringT); clearTimeout(this.ringEnd); this.ringing = null; navigator.vibrate?.(0); $(".callin")?.remove(); },
@@ -721,11 +721,11 @@ const Call = {
     const k = this.cur; if (!k) return; const ppl = this.peers(k.chat, k.id), time = k.since ? mmss((Date.now() - k.since) / 1000) : ppl.length ? "연결 중…" : "거는 중…";
     const B = $(".callbar"); B.hidden = this.open; B.textContent = `${callTitle(k.chat, k.by)} · ${time} · 눌러서 돌아가기`; if (!this.open) return;
     const P = $(".phone"); if (!P) return; const talk = new Set((k.talkS || "").split(","));
-    const sig = JSON.stringify([ppl.map(p => [p.sid, p.call.mute, k.pcs.get(p.sid)?.ok]), k.mute, k.loud]);
+    const sig = JSON.stringify([ppl.map(p => [p.sid, p.call.mute, k.pcs.get(p.sid)?.ok]), k.mute, k.loud, !!k.since]);
     if (sig !== this.sig) {
       this.sig = sig; const face = (m, s, sid, w) => h("div", { className: "face" + (w ? " w" : ""), "data-s": sid }, avatar(null, m), m?.name || "", h("small", {}, s));
       const invited = (k.chat === FAMILY ? S.members : [other(k.chat)]).filter(m => m && m.id !== S.me.id && !ppl.some(p => p.uid === m.id));
-      P.replaceChildren(h("div", { style: { display: "flex" } }, ib("down", "작게 보기", () => this.show(false))), h("div", { className: "t" }, callTitle(k.chat, k.by)), h("p", { className: "s", id: "ct" }),
+      P.replaceChildren(k.since ? "" : twinkle(), h("div", { style: { display: "flex" } }, ib("down", "작게 보기", () => this.show(false))), h("div", { className: "t" }, callTitle(k.chat, k.by)), h("p", { className: "s", id: "ct" }),
         h("div", { className: "faces" }, ...S.members.flatMap(m => m.id === S.me.id ? [face(m, k.mute ? "음소거" : "나", "me")] : invited.includes(m) ? [face(m, "대기", "", true)] : ppl.filter(p => p.uid === m.id).map(p => face(m, !k.pcs.get(p.sid)?.ok ? "연결 중…" : p.call.mute ? "음소거" : "", p.sid)))),
         h("div", { className: "ctl" }, h("div", {}, h("button", { className: "cb" + (k.mute ? " on" : ""), "aria-label": "음소거", "aria-pressed": k.mute, onclick: () => { k.mute = !k.mute; k.mic.getAudioTracks().forEach(t => t.enabled = !k.mute); track(k.chat); this.draw(); } }, icon("mic")), k.mute ? "소리 켜기" : "음소거"), AN && h("div", {}, h("button", { className: "cb" + (k.loud ? " on" : ""), "aria-label": "스피커", "aria-pressed": !!k.loud, onclick: () => { k.loud = !k.loud; AN.speaker(k.loud); this.draw(); } }, icon("loud")), "스피커"), h("div", {}, h("button", { className: "cb r", "aria-label": "끊기", onclick: () => this.leave() }, icon("phone")), "끊기")));
     }
@@ -735,6 +735,11 @@ const Call = {
 function bigCall() { // 새 앱에서 처음 한 번만. 폰을 쓰는 중에도 큰 전화 화면이 뜨려면 폰의 허용이 필요하다
   if (!AN?.askOver || AN.overOk() || ls.get("a-bigcall")) return; if ($(".gate,.phone,.sheetbg,#intro") || document.hidden) return setTimeout(bigCall, 4000); ls.set("a-bigcall", "1");
   sheet(h("h2", {}, "전화를 큰 화면으로 받을까요?"), h("p", {}, "‘켜기’를 누르고, 목록에서 도헌이톡을 찾아 켜 주세요. 처음 한 번만 하면 돼요."), h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg")?.remove() }, "나중에"), h("button", { className: "btn", onclick: () => { $(".sheetbg")?.remove(); AN.askOver(); } }, "켜기")));
+}
+// 전화가 오거나 거는 동안 배경에서 별빛이 반짝인다. 자리는 늘 같아서 화면을 다시 그려도 튀지 않는다
+function twinkle() {
+  let q = 7; const r = () => (q = q * 16807 % 2147483647) / 2147483647, star = '<svg viewBox="0 0 24 24"><path d="M12 0Q13 11 24 12Q13 13 12 24Q11 13 0 12Q11 11 12 0Z"/></svg>';
+  return h("div", { className: "twks", ariaHidden: "true" }, ...[...Array(26)].map((_, i) => { const e = h("i", { innerHTML: star }), s = 9 + r() * 17, y = (i + r()) / 26 * 94 + 1, u = r(), x = y > 47 && y < 80 ? (u < .5 ? 2 + u * 18 : 78 + u * 16) : 3 + u * 90; /* 가족 얼굴은 가리지 않는다 */ e.style.cssText = `left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${s.toFixed(0)}px;height:${s.toFixed(0)}px;animation-duration:${(1.6 + r() * 2.2).toFixed(2)}s;animation-delay:-${(r() * 4).toFixed(2)}s;color:${["#fff", "#ffd7e7", "#ffeebb"][i % 3]}`; return e; }));
 }
 window.Call_decline = () => Call.decline(); // 폰의 전화 화면에서 거절했을 때
 addEventListener("pagehide", () => { if (Call.cur) S.chans.get(Call.cur.chat)?.untrack(); });

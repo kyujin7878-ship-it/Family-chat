@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "2.00";
+const VERSION = "2.01";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -634,6 +634,13 @@ async function uploadMedia(m) {
 let AC; const audio = () => { try { AC ||= new AudioContext(); if (AC.state === "suspended") AC.resume(); } catch { } return AC; };
 addEventListener("pointerdown", audio, { passive: true });
 function tone(f, at, len, vol = .14) { const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + at; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(a.destination); o.start(t); o.stop(t + len); }
+// 전화를 거는 동안 나는 오르골 소리. 3초마다 두 가락을 번갈아 들려주고, 상대가 받으면 바로 멎는다
+const TUNE = [[659.25, 783.99, 1046.5, 987.77, 783.99, 880], [587.33, 783.99, 987.77, 880, 783.99, 523.25]], RB = {
+  out: null, next: 0, n: 0,
+  play() { const a = audio(); if (!a) return; if (!this.out) { this.out = a.createGain(); this.out.connect(a.destination); this.next = Date.now() + 100; this.n = 0; } if (Date.now() < this.next - 400) return; const at = Math.max(0, this.next - Date.now()) / 1000; TUNE[this.n++ % 2].forEach((f, i) => this.note(a, f, a.currentTime + at + i * .26, i % 3 ? .09 : .1)); this.next = Math.max(this.next, Date.now()) + 3000; },
+  note(a, f, t, vol) { for (const [m, v, d] of [[1, 1, 4.2], [2, .35, 7], [3.01, .18, 11], [5.4, .06, 22]]) { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * v, t + .004); g.gain.setTargetAtTime(0, t + .004, 1 / d); o.connect(g).connect(this.out); o.start(t); o.stop(t + 1.1); } },
+  stop() { const o = this.out; if (!o) return; this.out = null; o.gain.setTargetAtTime(0, AC.currentTime, .03); setTimeout(() => o.disconnect(), 300); },
+};
 const ding = () => { if (AN?.playSound) return AN.playSound("msg"); tone(880, 0, .16); tone(1180, .11, .25); };
 
 /* ---------- 음성통화 (최대 4명, 서로 직접 연결) ---------- */
@@ -714,12 +721,12 @@ const Call = {
     for (const p of now) if (!k.pcs.has(p.sid) && SID < p.sid) this.offer(this.pc(p));
     // 다른 사람이 모두 나가면 끝내고, 60초 동안 아무도 안 받으면 끊는다
     if (!now.length) { k.alone ||= t; if (k.since && t - k.alone > 4000) return this.leave("통화가 끝났어요."); if (!k.since && t - k.born > 60000) return this.leave("받지 않았어요."); } else k.alone = 0;
-    if (!k.since && !now.length && k.by === S.me.id && t - (k.beep || 0) > 3000) { k.beep = t; tone(440, 0, 1, .06); }
+    if (!k.since && !now.length && k.by === S.me.id) RB.play(); else RB.stop();
     const talk = [...k.pcs.values()].filter(x => x.meter?.()).map(x => x.sid).join(); if (talk !== k.talkS || Math.floor(t / 1000) !== k.sec) { k.talkS = talk; k.sec = Math.floor(t / 1000); this.draw(); }
   },
   async leave(msg) {
     const k = this.cur; if (!k) return; const left = this.peers(k.chat, k.id).length;
-    this.cur = null; AN?.callEnd(); if (!left) fn("unring", { chat: k.chat }).catch(() => { }); clearInterval(this.timer); this.wl?.release().catch(() => { }); for (const x of k.pcs.values()) { x.pc.onconnectionstatechange = null; x.pc.close(); if (x.audio) x.audio.srcObject = null; }
+    this.cur = null; RB.stop(); AN?.callEnd(); if (!left) fn("unring", { chat: k.chat }).catch(() => { }); clearInterval(this.timer); this.wl?.release().catch(() => { }); for (const x of k.pcs.values()) { x.pc.onconnectionstatechange = null; x.pc.close(); if (x.audio) x.audio.srcObject = null; }
     k.mic.getTracks().forEach(t => t.stop()); this.dismissed.add(k.id); track(k.chat); $(".phone")?.remove(); $(".callbar").hidden = true; headSub(); renderList(); if (msg) toast(msg);
     if (!left) await sb.from("messages").insert({ id: k.id, chat: FAMILY, kind: "call", meta: { by: k.by, ...(k.chat === FAMILY ? {} : { to: k.chat.split("_").find(i => i !== k.by) }), dur: k.since ? Math.max(1, Math.round(((k.alone || Date.now()) - k.since) / 1000)) : 0 } });
   },

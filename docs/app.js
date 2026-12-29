@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.96";
+const VERSION = "1.97";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -74,7 +74,7 @@ function installScreen() { // 안드로이드 브라우저에서 열면 앱부�
   const full = location.href.split("#")[0];
   const out = "kakaotalk://web/openExternal?url=" + encodeURIComponent(full), kakao = /KAKAOTALK/i.test(navigator.userAgent);
   $(".login")?.remove(); $("#app").style.display = "none";
-  document.body.append(h("div", { className: "login" }, h("form", { onsubmit: e => e.preventDefault() }, h("img", { src: "icon-192.png", alt: "" }), h("h1", {}, "헌이네톡"),
+  document.body.append(h("div", { className: "login" }, h("form", { onsubmit: e => e.preventDefault() }, h("img", { src: "icon-192.png", alt: "" }), h("h1", {}, "도헌이톡"),
     ...(kakao ? [h("p", { className: "step" }, "설치하려면 브라우저로 열어 주세요."), h("a", { className: "btn", href: out }, "브라우저로 열기")] : [
       h("p", { className: "step" }, "1. 앱을 받아 설치하세요."), h("a", { className: "btn", href: "A.apk", download: "A.apk" }, "앱 받기"),
       h("p", { className: "hint" }, "‘출처를 알 수 없는 앱’ 안내가 나오면 설정에서 허용을 켜고 돌아오세요."),
@@ -86,7 +86,7 @@ function loginScreen(err) { // 가입과 로그인을 한 화면에서. 처음�
   Crypt.useText(cfg.test.key);
   const saved = ls.get("a-login"), names = JSON.parse(ls.get("a-names") || "{}");
   const f = h("form", { onsubmit: submit },
-    h("img", { src: "icon-192.png", alt: "" }), h("h1", {}, "헌이네톡"),
+    h("img", { src: "icon-192.png", alt: "" }), h("h1", {}, "도헌이톡"),
     h("select", { className: "in", name: "who", required: true, "aria-label": "닉네임 선택" },
       h("option", { value: "", disabled: true, selected: saved == null }, "닉네임 선택"), ...cfg.family.map((n, i) => h("option", { value: String(i), selected: saved === String(i) }, names[loginId(i)] || n))),
     h("input", { className: "in", name: "pw", type: "password", placeholder: "비밀번호", required: true, autocomplete: "current-password" }),
@@ -164,7 +164,15 @@ async function sync() {
     if (!S.more.has(c)) S.more.set(c, d.length === PAGE);
     merge(c, d);
   });
-  renderList(); renderMsgs(); markRead(); Box.load().catch(() => { });
+  renderList(); renderMsgs(); markRead(); Box.load().catch(() => { }); catchUp().catch(() => { });
+}
+async function catchUp() { // 안 읽은 글이 한 번에 받은 60개보다 많으면, 마지막으로 읽은 데까지 더 받아야 숫자가 맞다 (300개까지)
+  const c = FAMILY;
+  for (let i = 0; i < 4; i++) {
+    const at = Date.parse(S.reads.get(c + S.me.id) || 0), first = list(c).find(m => !m.state); if (S.chat || !first || !S.more.get(c) || Date.parse(first.created_at) <= at) return;
+    S.more.set(c, false); const { data } = await sb.from("messages").select("*").eq("chat", c).lt("created_at", first.created_at).order("created_at", { ascending: false }).limit(PAGE);
+    if (!data) return S.more.set(c, true); merge(c, await dec(data)); S.more.set(c, data.length === PAGE); renderList(); renderMsgs();
+  }
 }
 let dbChan, syncT; const syncSoon = () => { clearTimeout(syncT); syncT = setTimeout(() => S.me && sync().catch(() => { }), 300); };
 function listen() {
@@ -243,7 +251,7 @@ function whoPage(m) { // 가족 이름을 누르면: 프로필 사진, 배경, �
   const me = m.id === S.me.id, bg = Pics.val.get("pb-" + m.id), st = Pics.val.get("st-" + m.id), old = $(".pro"), pic = Pics.val.get("av-" + m.id), a = avatar(null, m);
   if (pic) { a.setAttribute("role", "button"); a.setAttribute("aria-label", "프로필 사진 크게 보기"); a.onclick = () => bigPic(m.name + " 프로필 사진", pic); }
   const o = h("div", { className: "ov pro", "data-u": m.id, style: bg ? { backgroundImage: `url("${bg}")` } : { backgroundColor: color(m) }, onclick: e => { if (bg && !e.target.closest("button,.av,b,p")) bigPic(m.name + " 배경", bg); } }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; })),
-    h("div", { className: "who3" }, a, h("b", {}, m.name), st && h("p", {}, st),
+    h("div", { className: "who3" }, a, h("b", {}, m.name), st && (me ? h("p", { role: "button", "aria-label": "한마디 고치기", onclick: () => Pics.menu("st") }, st) : h("p", {}, st)),
       h("div", { className: "ctl" }, h("button", { onclick: () => me ? Pics.menu() : Call.start(dm(m.id)) }, h("span", { className: "cb" }, icon(me ? "pen" : "phone")), me ? "프로필 편집" : "음성통화"))));
   old ? old.replaceWith(o) : document.body.append(o);
 }
@@ -258,7 +266,7 @@ function familyList(L) {
 }
 function renderList() {
   const L = $(".list"); if (!L || !S.me) return;
-  const t = unread(FAMILY); document.title = t ? `(${t}) 헌이네톡` : "헌이네톡"; navigator.setAppBadge?.(t).catch(() => { });
+  const t = unread(FAMILY); document.title = t ? `(${t}) 도헌이톡` : "도헌이톡"; navigator.setAppBadge?.(t).catch(() => { });
   const now = typingText(FAMILY) || callText(); $(".side h1").replaceChildren(`우리가족 - ${S.members.length}명`, now ? h("small", { className: "fsub" }, now) : ""); $(".tabs [data-t=family]").classList.add("on");
   const e = $(".tabs [data-t=chats] em"); e.hidden = !t; e.textContent = t > 99 ? "99+" : t; // 헌이네톡방의 안 읽은 수
   familyList(L);
@@ -405,8 +413,8 @@ function albumBox(m, al) { // 카톡처럼 한 줄에 두세 장씩
     if (m.locals?.[a]) show(m.locals[a]); else new IntersectionObserver((e, o) => { if (e.some(y => y.isIntersecting)) { o.disconnect(); mediaUrl(m, a).then(show).catch(() => { }); } }, { rootMargin: "400px" }).observe(b); R.append(b); } box.append(R); }
   if (m.state === "sending") box.append(h("span", { className: "play", id: "p-" + m.id }, m.pct || "0%")); return box;
 }
-async function saveFile(m, i = 0) { // 갤러리의 헌이네톡 앨범에 저장
-  const type = typeOf(m, i), ext = { "image/jpeg": "jpg", "image/gif": "gif", "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" }[type] || "bin", file = `헌이네톡_${new Date(m.created_at).toLocaleDateString("sv")}_${m.id.slice(0, 4)}${album(m) ? "_" + String(i + 1).padStart(2, "0") : ""}.${ext}`, u = m.local || await mediaUrl(m, i);
+async function saveFile(m, i = 0) { // 갤러리의 도헌이톡 앨범에 저장
+  const type = typeOf(m, i), ext = { "image/jpeg": "jpg", "image/gif": "gif", "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" }[type] || "bin", file = `도헌이톡_${new Date(m.created_at).toLocaleDateString("sv")}_${m.id.slice(0, 4)}${album(m) ? "_" + String(i + 1).padStart(2, "0") : ""}.${ext}`, u = m.local || await mediaUrl(m, i);
   if (AN) { const b = new Uint8Array(await (await fetch(u)).arrayBuffer()), id = AN.saveOpen(file, type); for (let i = 0; i < b.length; i += 393216) { let s = ""; for (let j = i; j < Math.min(b.length, i + 393216); j += 32768) s += String.fromCharCode(...b.subarray(j, Math.min(b.length, i + 393216, j + 32768))); AN.saveWrite(id, btoa(s)); } if (!AN.saveClose(id)) throw 0; }
   else { const a = h("a", { href: u, download: file }); document.body.append(a); a.click(); a.remove(); await wait(250); }
 }
@@ -633,7 +641,7 @@ const Call = {
   // 이 방에서 통화 중인 사람들
   peers(c, id) { return (S.pres.get(c) || []).filter(p => p.call && p.sid !== SID && (!id || p.call.id === id)); },
   active(c) { return this.cur?.chat === c || this.peers(c).length > 0; },
-  async start(c) { if (c !== FAMILY && (!other(c) || c === S.me.id + "_" + S.me.id)) return; /* 나에게 거는 전화는 아무 반응 없이 */ if (this.cur) return this.show(true); if (this.peers(c).length) return this.join(c); await this.enter(c, { id: uuid(), at: Date.now(), by: S.me.id }); if (this.cur) fn("ring", { chat: c }).catch(() => { }); },
+  async start(c) { if (c !== FAMILY && (!other(c) || c === S.me.id + "_" + S.me.id)) return; /* 나에게 거는 전화는 아무 반응 없이 */ if (this.cur) return this.show(true); if (this.peers(c).length) return this.join(c); if (c !== FAMILY && talking(other(c).id)) return toast(other(c).name + "님은 지금 통화 중이에요. 조금 뒤에 걸어 주세요."); await this.enter(c, { id: uuid(), at: Date.now(), by: S.me.id }); if (this.cur) fn("ring", { chat: c }).catch(() => { }); },
   async join(c) { const p = this.peers(c)[0]; if (!p) return toast("이미 끝난 통화예요."); if (this.cur) await this.leave(); await this.enter(c, p.call); },
   async enter(c, info) {
     if (this.busy) return; this.busy = true; this.stopRing(); audio();
@@ -683,6 +691,9 @@ const Call = {
   presence(c) {
     const k = this.cur;
     if (k?.chat === c) {
+      // 둘이 동시에 서로 걸면 번호가 다른 통화 두 개가 생긴다. 번호가 앞선 쪽으로 모아 바로 이어 준다
+      const r = !k.since && !k.pcs.size && this.peers(c).filter(p => p.call.id < k.id).sort((x, y) => x.call.id < y.call.id ? -1 : 1)[0];
+      if (r) { k.id = r.call.id; k.at = r.call.at; k.by = r.call.by; track(c); for (const s of this.early.splice(0)) if (s.p.call === k.id) this.signal(c, s.p); }
       const now = this.peers(c, k.id);
       for (const p of now) if (!k.pcs.has(p.sid) && SID < p.sid) this.offer(this.pc(p));
       this.draw();
@@ -774,7 +785,7 @@ let bannerT;
 function banner(m) { // 앱을 보는 중에 다른 방에서 온 메시지
   if (document.hidden || $(".phone,.callin")) return; const a = member(m.author); $(".note")?.remove();
   document.body.append(h("button", { className: "note", role: "status", onclick: () => { $(".note:not(.callin)")?.remove(); goChat(m.chat); } }, N.show === "none" ? h("img", { className: "av", src: "icon-192.png", alt: "" }) : avatar(null, a),
-    h("div", {}, h("b", {}, N.show === "none" ? "헌이네톡" : m.chat === FAMILY ? "헌이네톡방" : a?.name || ""), h("span", {}, N.show === "none" ? "새 메시지" : (m.chat === FAMILY ? (a?.name || "") + ": " : "") + (N.show === "all" ? summary(m) : callsMe(m) ? "나를 불렀어요" : "새 메시지")))));
+    h("div", {}, h("b", {}, N.show === "none" ? "도헌이톡" : m.chat === FAMILY ? "헌이네톡방" : a?.name || ""), h("span", {}, N.show === "none" ? "새 메시지" : (m.chat === FAMILY ? (a?.name || "") + ": " : "") + (N.show === "all" ? summary(m) : callsMe(m) ? "나를 불렀어요" : "새 메시지")))));
   clearTimeout(bannerT); bannerT = setTimeout(() => $(".note:not(.callin)")?.remove(), 4500);
 }
 function goChat(c) { if (S.chat || location.hash) location.replace("#" + c); else location.hash = c; }
@@ -816,8 +827,8 @@ addEventListener("appinstalled", () => { installEv = null; tip(); });
 function tip() {
   const T = $(".tip"); if (!T) return; const show = (t, b, on) => { T.hidden = false; T.replaceChildren(h("span", {}, t), b && h("button", { className: "btn", onclick: on }, b)); };
   if (AN) { T.hidden = true; return; } // 알림은 더보기 → 알림에서 켠다
-  if (installEv && !installed()) return show("홈 화면에 헌이네톡을 추가하세요.", "앱 추가", async () => { const e = installEv; installEv = null; await e.prompt(); await e.userChoice; tip(); });
-  if (/iPhone|iPad/.test(navigator.userAgent) && !installed()) return show("아래 공유 버튼을 누르고 ‘홈 화면에 추가’를 골라 주세요. 그다음 홈 화면의 헌이네톡을 여세요.");
+  if (installEv && !installed()) return show("홈 화면에 도헌이톡을 추가하세요.", "앱 추가", async () => { const e = installEv; installEv = null; await e.prompt(); await e.userChoice; tip(); });
+  if (/iPhone|iPad/.test(navigator.userAgent) && !installed()) return show("아래 공유 버튼을 누르고 ‘홈 화면에 추가’를 골라 주세요. 그다음 홈 화면의 도헌이톡을 여세요.");
   T.hidden = true;
 }
 
@@ -855,7 +866,7 @@ function showPage() { // 알림 미리보기: 내용과 팝업, 그리고 실제
   const who = S.members.find(m => m.id !== S.me.id) || { name: "엄마", login: "family2" }, hide = N.show === "none";
   page("알림 미리보기", P);
   P.append(line("메시지 미리보기", SHOW[N.show], () => choose("메시지 미리보기", "show", Object.entries(SHOW))), line("알림 팝업", POP[N.popup], () => choose("알림 팝업", "popup", [[true, POP.true], [false, POP.false]])),
-    h("div", { className: "demos" }, h("small", {}, "메시지가 오면 이렇게 떠요"), card(hide ? app() : avatar(null, who), hide ? "헌이네톡" : "헌이네톡방", hide ? "새 메시지" : who.name + ": " + (N.show === "all" ? "저녁 먹었니?" : "새 메시지")),
+    h("div", { className: "demos" }, h("small", {}, "메시지가 오면 이렇게 떠요"), card(hide ? app() : avatar(null, who), hide ? "도헌이톡" : "헌이네톡방", hide ? "새 메시지" : who.name + ": " + (N.show === "all" ? "저녁 먹었니?" : "새 메시지")),
       h("small", {}, "전화가 오면 이렇게 떠요"), card(avatar(null, who), who.name + " - 전체전화", "누가 걸었는지 늘 보여요", true)));
 }
 function viewPage() {
@@ -875,7 +886,9 @@ async function mediaPage() {
   page("미디어", P); P.append(sw("play", "내부 플레이어로 자동 재생", "채팅창에서 동영상이 소리 없이 바로 재생돼요. 누르면 크게, 소리와 함께 나와요"), sw("hq", "사진 고화질로 보내기", "끄면 용량을 줄여서 보내요"), store);
   const { data } = await sb.rpc("storage_used"); store.replaceChildren(h("div", { className: "t" }, "저장공간", h("small", {}, data == null ? "확인하지 못했어요." : `1GB 중 ${(data / 1048576).toFixed(0)}MB 사용 · 95%가 차면 채팅의 가장 오래된 사진·동영상부터 지워요`), h("div", { className: "meter" }, h("i", { style: { width: Math.min(100, (data || 0) / 10737418.24) + "%" } }))));
 }
-function edit(t, v, type, save) { const i = h("input", { className: "in", type, value: v, id: "edit" }), go = async () => { if (!i.value.trim()) return; try { await save(i.value.trim()); $(".sheetbg")?.remove(); } catch (e) { toast(e.message); } }; sheet(h("h2", {}, t), i, h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn", onclick: go }, "저장"))); i.onkeydown = e => e.key === "Enter" && go(); i.focus(); }
+function edit(t, v, type, save, clear) { // clear: 다 지우고 저장했을 때
+  const i = h("input", { className: "in", type, value: v, id: "edit" }), go = async () => { const x = i.value.trim(); if (!x && !(clear && v)) return i.focus(); try { await (x ? save(x) : clear()); $(".sheetbg")?.remove(); } catch (e) { toast(e.message); } }; sheet(h("h2", {}, t), i, h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => $(".sheetbg").remove() }, "취소"), h("button", { className: "btn", onclick: go }, "저장"))); i.onkeydown = e => { if (e.key === "Enter") go(); }; i.focus(); i.setSelectionRange(v.length, v.length);
+} // onkeydown 이 false 를 돌려주면 지우기·커서 키가 모두 막히니 중괄호를 꼭 둔다
 async function newPw(login, v) { if (v.length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요."); return Crypt.password(login, v); }
 async function logout() { keep(null); await Call.leave(); await pushOff().catch(() => { }); try { await sb.from("members").update({ active: false }).eq("id", S.me.id); } catch { } await sb.auth.signOut({ scope: "local" }); try { await caches.delete("a-media"); } catch { } ls.set("a-prof", null); ls.set("a-bg", null); ls.set("a-bgk", null); ls.set("a-nbg", null); AN?.setBg?.(""); history.replaceState(null, "", "./"); location.reload(); }
 
@@ -906,9 +919,10 @@ const Pics = {
       const o = await this.names(); await Promise.all(Object.entries(o).map(([k, n]) => this.open(k, n).catch(() => { }))); for (const k of [...this.cur.keys()]) if (!o[k]) this.put(k);
     } catch { } finally { this.busy = false; } // 인터넷이 없으면 폰에 있던 것을 그대로 쓴다
   },
-  menu() {
+  menu(only) {
     const me = S.me.id, has = t => this.val.has(t + "-" + me), pick = t => { const f = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () => { f.remove(); if (f.files[0]) this.photo(t, f.files[0]); } }); document.body.append(f); f.click(); };
-    const write = () => { edit("한마디", this.val.get("st-" + me) || "", "text", v => this.set("st", new Blob([v.slice(0, 60)]), v.slice(0, 60))); $("#edit").maxLength = 60; };
+    const write = () => { edit("한마디", this.val.get("st-" + me) || "", "text", v => this.set("st", new Blob([v.slice(0, 60)]), v.slice(0, 60)), () => this.clear("st")); $("#edit").maxLength = 60; };
+    if (only === "st") return write();
     const row = (t, name, i, go) => h("div", { className: "edrow" }, item(i, name + (has(t) ? (t === "st" ? " 수정" : " 바꾸기") : (t === "st" ? " 쓰기" : " 넣기")), go), has(t) && h("button", { className: "del", "aria-label": name + " 삭제", onclick: () => { $(".sheetbg")?.remove(); this.clear(t); } }, "삭제"));
     sheet(h("h2", {}, "프로필 편집"), row("av", "프로필 사진", "user", () => pick("av")), row("pb", "배경", "image", () => pick("pb")), row("st", "한마디", "pen", write));
   },

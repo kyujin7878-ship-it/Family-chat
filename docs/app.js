@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "1.95";
+const VERSION = "1.96";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -268,7 +268,7 @@ function renderList() {
 let stick = true, nodes = new Map(), lastTyping = 0;
 function route() {
   if (!S.me) return;
-  const k = location.hash.slice(1);
+  const k = location.hash.slice(1); if ($(".gate.app")) { if (k === "app") return; apkLater(); } else if (k === "app") return location.replace("#");
   if (k.startsWith("answer-")) { Call.auto = { c: k.slice(7), t: Date.now() }; return location.replace("#" + (k.slice(7) === FAMILY ? FAMILY : "")); }
   $(".view")?.remove(); $(".set")?.remove(); $(".sheetbg")?.remove(); $(".pro")?.remove();
   if (k.startsWith("who-") && member(k.slice(4))) return whoPage(member(k.slice(4)));
@@ -781,7 +781,7 @@ function goChat(c) { if (S.chat || location.hash) location.replace("#" + c); els
 const b64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), c => c.charCodeAt(0));
 const canPush = () => !!AN || "Notification" in window && "PushManager" in window && "serviceWorker" in navigator;
 const allowed = () => AN ? AN.notifyOn() : canPush() && Notification.permission === "granted";
-window.onFcmToken = () => S.me && notifySetup(false); window.onNative = () => { tip(); if (S.me) notifySetup(false); if (/^#notice/.test(location.hash)) route(); };
+window.onFcmToken = () => S.me && notifySetup(false); window.onNative = () => { tip(); if (permWait) { permWait = false; toast("허용을 켰으면 화살표를 한 번 더 눌러 주세요."); } if (S.me) notifySetup(false); if (/^#notice/.test(location.hash)) route(); };
 const pushSub = () => { try { return JSON.parse(AN.token()); } catch { return null; } };
 const wantPush = () => ls.get("a-push") !== "off"; // 푸시 알림 하나로 켜고 끈다
 async function nativeSetup(askUser) {
@@ -1007,7 +1007,7 @@ function showUpdate() { // 새 버전은 업데이트해야만 쓸 수 있게 �
   if (S.upd && S.apk && !$(".upd")) document.body.append(updBtn());
 }
 const updBtn = () => { // 글자 없이 도는 화살표만 두고, 그 밑 말풍선에 내 버전 뒤로 바뀐 내용을 새 것부터 네 줄까지 요약한다
-  const say = h("div", { className: "say", hidden: true }), b = h("button", { className: "upd", "aria-label": "업데이트", onclick: e => { e.stopPropagation(); doUpdate(); } }, h("i", {}, icon("sync")), say);
+  const say = h("div", { className: "say", hidden: true }), b = h("button", { className: "upd", "aria-label": "업데이트", onclick: e => { e.stopPropagation(); doUpdate(true); } }, h("i", {}, icon("sync")), say);
   fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json()).then(v => { const n = x => +String(x).split(".")[1] || 0, L = Object.keys(v.log || {}).filter(k => n(k) > n(VERSION)).sort((x, y) => n(y) - n(x)).flatMap(k => v.log[k]).slice(0, 4); if (!L.length && v.notes && v.version !== VERSION) L.push(v.notes); if (L.length || v.version !== VERSION) { say.append(v.version !== VERSION ? h("b", {}, `v${VERSION} → v${v.version}`) : "", ...L.map(t => h("p", {}, t))); say.hidden = false; } }).catch(() => { });
   return b;
 };
@@ -1026,24 +1026,27 @@ function apkGuide() { // 스스로 설치하지 못하는 예전 앱에서만. �
   $(".sheetbg")?.remove(); sheet(h("h2", {}, "새 앱으로 업데이트해 주세요"), h("ol", { className: "how" }, ...(redo ? ["‘업데이트’를 누르면 새 앱이 받아져요.", "다 받으면 지금 쓰는 이 앱을 지우세요. 대화는 지워지지 않아요.", "‘내 파일’의 다운로드에서 A.apk를 눌러 설치하고 다시 로그인하세요."] : ["‘업데이트’를 누르면 새 앱이 받아져요.", "다 받으면 ‘열기’를 누르고 ‘업데이트’를 누르세요. 이 앱은 지우지 마세요.", "이번 한 번만 이렇게 하면, 다음부터는 앱이 스스로 업데이트해요."]).map(t => h("li", {}, t))),
     h("div", { className: "acts" }, h("button", { className: "btn flat", onclick: () => later(0) }, "나중에"), h("button", { className: "btn", onclick: () => { later(82800000); AN.openApk(); } }, "업데이트")));
 }
-let instT; // 새 앱(8 이상)은 스스로 받아서 설치한다
-function apkInstall() {
-  $(".upd")?.remove(); $(".gate")?.remove(); const b = h("b", {}, "새 앱으로 업데이트할게요"), p = h("p", {}, "앱이 잠깐 닫혔다가 새 앱으로 바뀌어요."), go = h("button", { className: "btn", onclick: () => { go.disabled = true; go.textContent = "준비 중…"; AN.install(); } }, "업데이트"),
-    later = h("button", { className: "btn flat", onclick: () => { ls.set("a-apklater", String(Date.now())); $(".gate").remove(); S.apk = false; S.upd = !!reg?.waiting; } }, "나중에");
-  document.body.append(h("div", { className: "gate busy", role: "alertdialog", "aria-label": "업데이트" }, h("img", { src: "icon-192.png", alt: "" }), b, p, go, later));
-  window.onInstall = (s, n) => { const again = () => { go.disabled = false; go.textContent = "업데이트"; }; clearTimeout(instT);
-    if (s === "down") { p.textContent = "새 앱을 받고 있어요."; go.textContent = n + "%"; } else if (s === "install") { p.textContent = "설치하고 있어요. 앱이 닫히면 알림을 눌러 다시 여세요."; go.textContent = "설치 중…"; instT = setTimeout(again, 60000); }
-    else if (s === "ask") { p.textContent = "폰이 물어보면 ‘업데이트’를 눌러 주세요."; again(); } else if (s === "perm") { p.textContent = "처음 한 번만 ‘허용’을 켜고 돌아와서 업데이트를 다시 눌러 주세요."; again(); }
-    else { p.textContent = s === "cancel" ? "업데이트를 취소했어요." : "업데이트하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요."; again(); } };
+let instT, permWait = false; // 새 앱(8 이상)은 스스로 받아서 설치한다
+function apkInstall(start) { // 우리 배경 위에 새 버전 숫자와 도는 화살표만. 뒤로 가기를 누르면 닫히고, 첫 화면 아래에 화살표가 남는다
+  $(".upd")?.remove(); $(".gate")?.remove(); document.activeElement?.blur?.();
+  const b = h("button", { className: "upd", "aria-label": "새 앱으로 업데이트", onclick: () => go() }, h("i", {}, icon("sync"))), again = () => { b.classList.remove("busy", "getting"); b.disabled = false; };
+  const go = () => { if (Call.cur) return toast("통화가 끝난 뒤 업데이트해 주세요."); b.disabled = true; b.classList.add("busy"); clearTimeout(instT); instT = setTimeout(again, 60000); AN.install(); };
+  document.body.append(h("div", { className: "gate busy page app", role: "alertdialog", "aria-label": "업데이트" }, h("b", {}, "v" + (S.newv || VERSION)), b));
+  if (location.hash !== "#app") location.hash ? location.replace("#app") : location.hash = "app";
+  window.onInstall = (s, n) => { clearTimeout(instT); // 글 대신 화살표 둘레의 흰 고리로 얼마나 받았는지 보여 준다
+    if (s === "down") { b.classList.add("getting"); b.style.setProperty("--p", n); instT = setTimeout(again, 60000); } else if (s === "install") { b.style.setProperty("--p", 100); instT = setTimeout(again, 60000); }
+    else { again(); if (s === "perm") permWait = true; else if (s === "fail") toast("업데이트하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요."); } };
+  if (start) go();
 }
-function doUpdate() {
+function apkLater() { ls.set("a-apklater", String(Date.now())); clearTimeout(instT); $(".gate.app").remove(); showUpdate(); takeShared(); }
+function doUpdate(start) {
   if (Call.cur) return toast("통화가 끝난 뒤 업데이트해 주세요.");
-  if (S.apk && !reg?.waiting) return AN.install ? apkInstall() : apkGuide();
+  if (S.apk && !reg?.waiting) return AN.install ? apkInstall(start) : apkGuide();
   const G = $(".gate"); if (G) { G.classList.add("busy"); const b = G.querySelector(".upd"); b.disabled = true; b.classList.add("busy"); }
   try { if (S.chat && $("#msg") && !S.edit) S.drafts.set(S.chat, $("#msg").value); sessionStorage.setItem("a-drafts", JSON.stringify([...S.drafts])); } catch { } // 쓰던 글은 업데이트한 뒤에도 남긴다
   setTimeout(() => location.reload(), 10000); navigator.serviceWorker.addEventListener("controllerchange", () => location.reload()); if (reg?.waiting) reg.waiting.postMessage("update"); else location.reload();
 }
-async function announce() { try { if (S.me) { const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json(); if (AN && v.apk > AN.version() && Date.now() - (ls.get("a-apklater") || 0) > 86400000) { S.apk = true; S.upd = true; showUpdate(); if (!reg?.waiting && !Call.cur && !Call.ringing && !$(".sheetbg,.view")) doUpdate(); } } } catch { } }
+async function announce() { try { if (S.me) { const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json(); const fresh = Date.now() - (ls.get("a-apklater") || 0) > 86400000; if (AN && v.apk > AN.version() && (fresh || AN.install)) { S.apk = true; S.upd = true; S.newv = v.version; showUpdate(); if (fresh && !reg?.waiting && !Call.cur && !Call.ringing && !$(".sheetbg,.view")) doUpdate(); } } } catch { } }
 async function setupSW() {
   if (!("serviceWorker" in navigator)) return;
   try { reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }); } catch { return; }

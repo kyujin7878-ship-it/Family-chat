@@ -249,3 +249,5 @@ header h1{letter-spacing:-.02em}
 .bpt b{font-weight:400;color:#d63f7e}
 /* 새 앱 업데이트 화면: 버전 숫자와 도는 화살표만 */
 .gate.app{padding-top:calc(env(safe-area-inset-top) + 17vh)}.gate.app>b{font-size:calc(46px*var(--z,1));line-height:1.1;letter-spacing:.5px}.gate.app .upd{margin-top:22px}.gate.app .upd i{width:84px;height:84px}.gate.app .upd svg{width:40px;height:40px}.gate.app .upd.getting i::before{content:"";position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(#fff calc(var(--p,0)*1%),#ffffff4d 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(closest-side,#0000 calc(100% - 6px),#000 calc(100% - 5px))}
+/* 못 보낸 글 표시는 배경 사진 위에서도 바로 눈에 띄게 */
+.photo .mt:has(.fail){background:#d1264a}.photo .mt .fail{color:#fff}

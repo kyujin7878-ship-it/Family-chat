@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "2.01";
+const VERSION = "2.02";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -1003,23 +1003,39 @@ const Fig = { // 배경처럼 잠긴 파일이고, 같은 열쇠로 연다
 };
 
 /* ---------- 눈 오는 효과 ---------- */
+// 폰이 무거워지지 않게: 1초에 20번만 그리고, 눈송이는 미리 그려 둔 그림을 찍고, 자리 재기는 0.5초에 한 번만 한다
 const Snow = {
   on() { return ls.get("a-snow") !== "off"; },
   set(v) { ls.set("a-snow", v ? "on" : "off"); this.start(); },
+  stop() { clearTimeout(this.t); cancelAnimationFrame(this.raf); this.t = this.raf = 0; },
+  run() { if (this.step && !this.t && !this.raf) { this.last = 0; this.raf = requestAnimationFrame(this.step); } },
   start() {
-    cancelAnimationFrame(this.raf); $(".snow")?.remove(); if (!this.on() || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
-    const c = h("canvas", { className: "snow", "aria-hidden": "true" }), g = c.getContext("2d"); document.body.append(c); let W, H, last = 0;
-    const size = () => { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * d; c.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); }; size(); this.size = size;
+    this.stop(); this.step = null; $(".snow")?.remove(); if (!this.on() || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+    const c = h("canvas", { className: "snow", "aria-hidden": "true" }), g = c.getContext("2d"); document.body.append(c); let W, H, D, seen = 0, dark, box; this.last = 0;
+    const size = () => { D = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * D; c.height = H * D; g.setTransform(D, 0, 0, D, 0, 0); seen = 0; }; size(); this.size = size;
+    const flake = col => { const e = h("canvas", { width: 32, height: 32 }), x = e.getContext("2d"); x.fillStyle = col; x.globalAlpha = .3; x.beginPath(); x.arc(16, 16, 15.2, 0, 6.3); x.fill(); x.globalAlpha = 1; x.beginPath(); x.arc(16, 16, 8, 0, 6.3); x.fill(); return e; }, white = flake("#fff"), pink = flake("#f3b0c8");
     const N = Math.min(70, Math.round(W * H / 9000)), F = Array.from({ length: N }, () => { const z = Math.random(); return { x: Math.random() * W, y: Math.random() * H, r: 1.2 + z * 2.6, v: 14 + z * 30, a: Math.random() * 6.3, w: 5 + Math.random() * 12, o: .35 + z * .5 }; });
-    const step = t => {
-      this.raf = requestAnimationFrame(step); if (document.hidden || t - last < 33) return; const dt = Math.min(.1, (t - last) / 1000); last = t; g.clearRect(0, 0, W, H);
-      const dark = !!$(".phone,.view,.pro") || document.body.classList.contains("photo") && !$(".set,.gate:not(.page),#intro");
-      const q = !dark || document.body.classList.contains("photo") ? $(".side .list .fam")?.parentElement : null, a0 = q?.firstElementChild?.getBoundingClientRect(), a1 = q?.lastElementChild?.getBoundingClientRect(), hide = a0?.width && !$(".set,.pro,.view,.phone,.sheetbg,.gate"); g.save(); if (hide) { g.beginPath(); g.rect(0, 0, W, H); g.roundRect ? g.roundRect(a0.left, a0.top, a0.width, a1.bottom - a0.top, 22) : g.rect(a0.left, a0.top, a0.width, a1.bottom - a0.top); g.clip("evenodd"); } // 눈은 가족 이름 뒤로 내린다
-      for (const f of F) { f.y += f.v * dt; f.a += dt; if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; } const x = f.x + Math.sin(f.a) * f.w; g.fillStyle = dark ? "#fff" : "#f3b0c8"; g.globalAlpha = f.o * .3; g.beginPath(); g.arc(x, f.y, f.r * 1.9, 0, 6.3); g.fill(); g.globalAlpha = f.o; g.beginPath(); g.arc(x, f.y, f.r, 0, 6.3); g.fill(); }
+    const look = () => { // 어두운 바탕이면 흰 눈. 눈은 가족 이름 뒤로 내린다
+      const photo = document.body.classList.contains("photo"); dark = !!$(".phone,.view,.pro") || photo && !$(".set,.gate:not(.page),#intro");
+      const q = !dark || photo ? $(".side .list .fam")?.parentElement : null, a = q?.firstElementChild?.getBoundingClientRect(), b = q?.lastElementChild?.getBoundingClientRect(); box = a?.width && !$(".set,.pro,.view,.phone,.sheetbg,.gate") ? [a.left, a.top, a.width, b.bottom - a.top, 22] : null;
+    };
+    this.step = t => {
+      this.raf = 0; if (document.hidden) return this.stop(); this.t = setTimeout(() => { this.t = 0; this.raf = requestAnimationFrame(this.step); }, 45); // 숨으면 완전히 멈추고, 돌아오면 wake 가 다시 켠다
+      const dt = this.last ? Math.min(.1, (t - this.last) / 1000) : 0; this.last = t; if (t - seen > 500 || !seen) { seen = t; look(); }
+      g.clearRect(0, 0, W, H); g.save(); if (box) { g.beginPath(); g.rect(0, 0, W, H); g.roundRect ? g.roundRect(...box) : g.rect(...box.slice(0, 4)); g.clip("evenodd"); }
+      for (const f of F) { f.y += f.v * dt; f.a += dt; if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; } const k = f.r * 4; g.globalAlpha = f.o; g.drawImage(dark ? white : pink, f.x + Math.sin(f.a) * f.w - k / 2, f.y - k / 2, k, k); }
       g.restore();
-    }; this.raf = requestAnimationFrame(step);
+    }; if (!Rest.on) this.run();
   },
 };
+// 20초 동안 손대지 않으면 눈, 배경, 반짝임을 쉬게 해서 폰이 뜨거워지거나 느려지지 않게 한다. 만지면 바로 다시 움직인다
+const Rest = {
+  on: false, t: 0, at: 0,
+  wake() { const n = Date.now(); if (!this.on && n - this.at < 1000) return; this.at = n; clearTimeout(this.t); this.t = setTimeout(() => this.sleep(), 20000); if (this.on) { this.on = false; document.body.classList.remove("rest"); clearTimeout(this.s); } if (!document.hidden) Snow.run(); },
+  sleep() { if ($(".callin")) return this.t = setTimeout(() => this.sleep(), 5000); this.on = true; document.body.classList.add("rest"); this.s = setTimeout(() => Snow.stop(), 1300); },
+};
+for (const e of ["pointerdown", "touchmove", "wheel", "keydown", "hashchange"]) addEventListener(e, () => Rest.wake(), { passive: true, capture: true });
+document.addEventListener("visibilitychange", () => { if (document.hidden) Snow.stop(); else { Rest.at = 0; Rest.wake(); } });
 addEventListener("resize", () => { if ($(".snow")) Snow.size(); });
 
 /* ---------- 업데이트: 새 버전이 올라오면 하단 버튼 표시 ---------- */
@@ -1085,7 +1101,7 @@ addEventListener("online", syncSoon);
 
 /* ---------- 시작 ---------- */
 try { for (const [k, v] of JSON.parse(sessionStorage.getItem("a-drafts") || "[]")) S.drafts.set(k, v); sessionStorage.removeItem("a-drafts"); } catch { }
-Snow.start(); setupSW();
+Snow.start(); Rest.wake(); setupSW();
 if (ANDROID_WEB) installScreen();
 else if (!cfg.url || !cfg.key) $("#app").replaceChildren(h("div", { className: "empty" }, "서버 연결을 기다리고 있어요. 연결되면 저절로 열려요."));
 else {

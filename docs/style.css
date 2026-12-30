@@ -251,3 +251,5 @@ header h1{letter-spacing:-.02em}
 .gate.app .upd.getting i::before{content:"";position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(#fff calc(var(--p,0)*1%),#ffffff4d 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(closest-side,#0000 calc(100% - 6px),#000 calc(100% - 5px))}
 /* 못 보낸 글 표시는 배경 사진 위에서도 바로 눈에 띄게 */
 .photo .mt:has(.fail){background:#d1264a}.photo .mt .fail{color:#fff}
+/* 20초 동안 손대지 않으면 움직임을 쉰다 (Rest) */
+.snow{transition:opacity 1.2s}.rest .snow{opacity:0}.rest .main::before,.rest .fcall svg,.rest .twks::before,.rest .twks i{animation-play-state:paused!important}

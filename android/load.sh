@@ -7,5 +7,6 @@ adb logcat -G 16M; adb logcat -c; adb shell pm grant $P android.permission.POST_
 use "켜 둠" 20; adb shell dumpsys meminfo $P | grep -E "TOTAL PSS|TOTAL:" | head -1 | sed 's/^/LOAD 메모리 /'; adb shell dumpsys meminfo | grep -iE "kr.family|sandboxed" | head -4 | sed 's/^/LOAD 메모리 /'
 adb shell input keyevent HOME; sleep 5; use "홈으로 나간 직후" 20; sleep 40; use "1분 뒤" 30; adb shell input keyevent SLEEP; sleep 5; use "화면 끔" 30
 adb shell dumpsys alarm | grep -c "$P" | sed 's/^/LOAD 알람 /'; adb shell dumpsys power | grep -i "wake lock\|WakeLock" | grep -i "$P\|a:call" | sed 's/^/LOAD 깨움 /'; adb shell dumpsys activity services $P | grep -c ServiceRecord | sed 's/^/LOAD 서비스 /'; echo "LOAD 끝"
-adb logcat -b all -d | grep -E "am_kill|am_proc_died|am_proc_start|am_crash|am_anr|lowmemorykiller|lmkd|FATAL|Fatal signal|has died|Force stopping|Killing [0-9]+:.*(family|webview)|am_wtf" | grep -E "family|webview|lowmem|lmkd|FATAL|Fatal|system_server" | tail -40 | cut -c1-260 | sed 's/^/WHY /'
+adb logcat -b all -d > all.txt
+grep -E "am_kill|am_proc_died|am_crash|am_anr|FATAL|Fatal signal|has died|Force stopping|Killing [0-9]+:|am_low_memory|killinfo|RenderProcessGone|crash_dump|tombstone|SIGSEGV|SIGTRAP|SIGABRT|>>> |Abort message|backtrace:|#0[0-9] pc" all.txt | grep -E "family|webview|killinfo|FATAL|Fatal|SIG|Abort|#0|crash_dump" | tail -45 | cut -c1-260 | sed 's/^/WHY /'
 adb shell cat /proc/meminfo | head -3 | sed 's/^/WHY /'

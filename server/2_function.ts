@@ -100,7 +100,7 @@ export async function handle(req: Request) {
       }
       case "ring": {
         const chat = String(b.chat); if (!mine(chat)) return out({ error: "권한이 없어요." });
-        return out({ sent: await push(others(chat), { type: "call", chat, title: me.name + "님의 음성통화", body: chat === "family" ? "전체전화 · 눌러서 받기" : "눌러서 받기" }, 45) });
+        return out({ sent: await push(others(chat), { type: "call", chat, title: me.name + (b.vid ? "님의 영상통화" : "님의 음성통화"), body: chat === "family" ? "전체전화 · 눌러서 받기" : "눌러서 받기", ...(b.vid ? { vid: 1 } : {}) }, 45) });
       }
       case "unring": {
         const chat = String(b.chat); if (!mine(chat)) return out({ error: "권한이 없어요." });

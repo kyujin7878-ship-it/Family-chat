@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "2.02";
+const VERSION = "2.03";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -26,6 +26,7 @@ const ICONS = {
   cog: "M10.1 5.1L10.3 2.3L13.7 2.3L13.9 5.1L15.5 5.7L17.7 4.0L20.0 6.3L18.3 8.5L18.9 10.1L21.7 10.3L21.7 13.7L18.9 13.9L18.3 15.5L20.0 17.7L17.7 20.0L15.5 18.3L13.9 18.9L13.7 21.7L10.3 21.7L10.1 18.9L8.5 18.3L6.3 20.0L4.0 17.7L5.7 15.5L5.1 13.9L2.3 13.7L2.3 10.3L5.1 10.1L5.7 8.5L4.0 6.3L6.3 4.0L8.5 5.7ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
   pen: "M4 20l1-4.500L16.500 4a2 2 0 0 1 3 0l.500.500a2 2 0 0 1 0 3L8.500 19 4 20ZM14.500 6l3.500 3.500",
   image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01",
+  video: "M4 6.500h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM16 10.500l6-3.500v10l-6-3.500", flip: "M4 8h3l1.500-2h7L17 8h3v11H4zM8.500 13.500a3.500 3.500 0 0 1 6.300-2M15.500 13.500a3.500 3.500 0 0 1-6.300 2M15.200 9.500v2.200H13M8.800 17.500v-2.200H11", micoff: "M9 9v2a3 3 0 0 0 4.500 2.600M15 11V6a3 3 0 0 0-5.700-1.300M5 11a7 7 0 0 0 11 5.700M19 11a7 7 0 0 1-.700 3M12 18v3M4 4l16 16",
   home: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6", one: "M5 12l4 4 10-10",
 };
 function icon(n) { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); const p = document.createElementNS(s.namespaceURI, "path"); p.setAttribute("d", ICONS[n]); s.append(p); return s; }
@@ -51,7 +52,7 @@ const other = chat => member(chat.split("_").find(i => i !== S.me.id));
 const title = chat => chat === FAMILY ? "헌이네톡방" : other(chat)?.name || "나간 가족";
 const callTitle = (chat, by) => chat === FAMILY ? (member(by)?.name || "가족") + " - 전체전화" : title(chat); // 엄마 - 전체전화
 const list = chat => S.msgs.get(chat) || [];
-const summary = m => m.kind === "file" ? m.body : m.kind === "image" ? (m.body || "사진") : m.kind === "video" ? (m.body || "동영상") : m.kind === "call" ? "보이스톡" : m.body;
+const summary = m => m.kind === "file" ? m.body : m.kind === "image" ? (m.body || "사진") : m.kind === "video" ? (m.body || "동영상") : m.kind === "call" ? (m.meta?.vid ? "영상통화" : "보이스톡") : m.body;
 const color = m => COLORS[((parseInt(m?.login?.slice(6)) || 1) - 1) % COLORS.length];
 function avatar(chat, m) {
   if (chat === FAMILY) return h("div", { className: "av four" }, ...S.members.slice(0, 4).map(x => h("i", { style: { background: color(x) } }, x.name.slice(0, 1))));
@@ -209,7 +210,7 @@ function openChans() {
   }
 }
 function track(c) { // 단톡방에는 1:1 통화도 "누가 누구와 통화 중"인지만 알린다
-  const k = Call.cur; S.chans.get(c)?.track({ uid: S.me.id, call: k?.chat === c ? { id: k.id, at: k.at, by: k.by, mute: k.mute } : null, ...(c === FAMILY && k ? { on: { id: k.id, by: k.by, to: k.chat === FAMILY ? null : k.chat.split("_").find(i => i !== k.by) } } : {}) });
+  const k = Call.cur; S.chans.get(c)?.track({ uid: S.me.id, call: k?.chat === c ? { id: k.id, at: k.at, by: k.by, mute: k.mute, vid: k.vid ? 1 : 0, cam: !!k.cam } : null, ...(c === FAMILY && k ? { on: { id: k.id, by: k.by, to: k.chat === FAMILY ? null : k.chat.split("_").find(i => i !== k.by) } } : {}) });
   if (c !== FAMILY) track(FAMILY);
 }
 function talks() { // 지금 하고 있는 통화들
@@ -252,14 +253,14 @@ function whoPage(m) { // 가족 이름을 누르면: 프로필 사진, 배경, �
   if (pic) { a.setAttribute("role", "button"); a.setAttribute("aria-label", "프로필 사진 크게 보기"); a.onclick = () => bigPic(m.name + " 프로필 사진", pic); }
   const o = h("div", { className: "ov pro", "data-u": m.id, style: bg ? { backgroundImage: `url("${bg}")` } : { backgroundColor: color(m) }, onclick: e => { if (bg && !e.target.closest("button,.av,b,p")) bigPic(m.name + " 배경", bg); } }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; })),
     h("div", { className: "who3" }, a, h("b", {}, m.name), st && (me ? h("p", { role: "button", "aria-label": "한마디 고치기", onclick: () => Pics.menu("st") }, st) : h("p", {}, st)),
-      h("div", { className: "ctl" }, h("button", { onclick: () => me ? Pics.menu() : Call.start(dm(m.id)) }, h("span", { className: "cb" }, icon(me ? "pen" : "phone")), me ? "프로필 편집" : "음성통화"))));
+      h("div", { className: "ctl" }, h("button", { onclick: () => me ? Pics.menu() : Call.start(dm(m.id)) }, h("span", { className: "cb" }, icon(me ? "pen" : "phone")), me ? "프로필 편집" : "음성통화"), !me && h("button", { onclick: () => Call.start(dm(m.id), true) }, h("span", { className: "cb" }, icon("video")), "영상통화"))));
   old ? old.replaceWith(o) : document.body.append(o);
 }
 // 프로필 사진 아래의 버전. 최신이면 핑크, 아니면 회색 숫자. 버전을 알리지 않던 예전 앱은 숫자를 몰라 "업데이트 전"
 const vnum = x => String(x || 0).split(".").reduce((a, b) => a * 1000 + (+b || 0), 0); // 1.99 < 2.00
 const verTag = m => { const v = m.id === S.me.id ? VERSION : m.ver, ok = v && vnum(v) >= Math.max(vnum(VERSION), ...S.members.map(x => vnum(x.ver))); return h("small", { className: "ver" + (ok ? " new" : "") }, v ? "v" + v : "업데이트 전"); };
 function familyList(L) {
-  const row = m => { const a = avatar(null, m); a.classList.add("lamp", m.id === S.me.id || online(m.id) ? "on" : "off"); return h("div", { className: "row fam", role: "button", tabIndex: 0, onkeydown: e => { if (e.key === "Enter" && e.target === e.currentTarget) profile(m); }, onclick: () => profile(m) }, h("div", { className: "avv" }, a, verTag(m)), h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : typingText(dm(m.id)) || (Call.active(dm(m.id)) || talking(m.id) ? "통화 중" : online(m.id) ? "접속 중" : ""))), Pics.val.get("st-" + m.id) && h("span", { className: "mot" }, Pics.val.get("st-" + m.id)), m.id !== S.me.id && h("button", { className: "fcall", type: "button", "aria-label": m.name + "에게 전화 걸기", onclick: e => { e.stopPropagation(); Call.start(dm(m.id)); } }, icon("phone"))); }; // 나에게는 전화 버튼이 없다
+  const row = m => { const a = avatar(null, m); a.classList.add("lamp", m.id === S.me.id || online(m.id) ? "on" : "off"); return h("div", { className: "row fam", role: "button", tabIndex: 0, onkeydown: e => { if (e.key === "Enter" && e.target === e.currentTarget) profile(m); }, onclick: () => profile(m) }, h("div", { className: "avv" }, a, verTag(m)), h("div", { className: "mid" }, h("b", {}, m.name), h("p", {}, m.id === S.me.id ? "나" : typingText(dm(m.id)) || (Call.active(dm(m.id)) || talking(m.id) ? "통화 중" : online(m.id) ? "접속 중" : "")), ...(Pics.val.get("st-" + m.id) ? [h("i", { className: "br" }), h("span", { className: "mot" }, Pics.val.get("st-" + m.id))] : [])), ...(m.id === S.me.id ? [] : [["phone", "전화"], ["video", "영상통화"]]).map(([i, t]) => h("button", { className: "fcall" + (i === "video" ? " fvid" : ""), type: "button", "aria-label": m.name + "에게 " + t + " 걸기", onclick: e => { e.stopPropagation(); Call.start(dm(m.id), i === "video"); } }, icon(i)))); }; // 나에게는 전화 버튼이 없다
   // 늘 아빠·엄마·규진·효정 순서로. 아직 안 들어온 가족도 자리를 보여 준다
   const all = cfg.family.map((name, i) => S.members.find(m => m.login === loginId(i)) || { id: "", name, login: loginId(i) });
   const wait = m => { const a = avatar(null, m); a.classList.add("lamp", "off"); return h("div", { className: "row fam wait" }, a, h("div", { className: "mid" }, h("b", {}, m.name))); };
@@ -298,7 +299,7 @@ function renderRoom() {
   R.replaceChildren(
     h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }, "back"), h("button", { className: "who", onclick: () => c === FAMILY ? muteMenu(c) : profile(other(c)) }, h("div", {}, h("b", {}, title(c), c === FAMILY && h("i", { className: "cnt" }, String(S.members.length))), h("small", { id: "sub" }))), ib("bell", "알림 설정", () => muteMenu(c)), ib("phone", "음성통화", () => c === FAMILY ? callMenu() : Call.start(c)), c === FAMILY && ib("gear", "채팅방 메뉴", () => Box.go(""))),
     h("div", { className: "bpin", hidden: true }),
-    h("div", { className: "join", hidden: true }, h("span", {}, "음성통화 중이에요"), h("button", { className: "btn g", onclick: () => Call.join(c) }, "참여")),
+    h("div", { className: "join", hidden: true }, h("span", {}, "통화 중이에요"), h("button", { className: "btn g", onclick: () => Call.join(c) }, "참여")),
     h("div", { className: "wrap" }, wall, down),
     h("div", { className: "foot" }, h("div", { className: "mens", hidden: true }), h("div", { className: "rep", hidden: true }), h("div", { className: "bar" }, ib("plus", "사진·이모티콘 보내기", () => plusMenu(file)), file, h("div", { className: "fld" }, box), ib("send", "보내기", sendText, "send"))));
   R.ondragover = e => e.preventDefault(); R.ondrop = e => { e.preventDefault(); const f = [...e.dataTransfer.files]; if (f.length) preview(f); };
@@ -328,12 +329,13 @@ async function older() {
 const ALL = "모두", menRe = () => new RegExp("(^|\\s)@(" + [ALL, ...S.members.map(m => m.name)].sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "g");
 const callsMe = m => m.chat === FAMILY && m.kind !== "call" && m.author !== S.me.id && [...String(m.body || "").matchAll(menRe())].some(x => x[2] === ALL || x[2] === S.me.name);
 function mentions(t) { const out = []; let i = 0; for (const m of t.matchAll(menRe())) { const at = m.index + m[1].length; out.push(t.slice(i, at), h("b", { className: "men" + (m[2] === ALL || m[2] === S.me.name ? " me" : "") }, "@" + m[2])); i = at + m[2].length + 1; } out.push(t.slice(i)); return out; }
-function callMenu() { // 나를 뺀 가족에게 한 명씩, 또는 모두에게 전화
-  if (Call.cur) return Call.show(true); if (Call.active(FAMILY)) return Call.join(FAMILY);
-  const row = (av, name, s, go, off) => h("button", { className: "it cl" + (off ? " off" : ""), onclick: () => { if (off) return toast(name === "전체전화" ? "아직 들어온 가족이 없어요." : name + "님은 아직 앱에 안 들어왔어요."); $(".sheetbg")?.remove(); go(); } }, av, h("div", { className: "t" }, name, s && h("small", {}, s)), h("span", { className: "cg" }, icon("phone")));
+function callMenu(vid) { // 나를 뺀 가족에게 한 명씩, 또는 모두에게 전화. 위에서 음성과 영상을 고른다
+  if (Call.cur) return Call.show(true); if (Call.active(FAMILY)) return Call.join(FAMILY); vid = vid === true; const kind = vid ? "video" : "phone";
+  const row = (av, name, s, go, off) => h("button", { className: "it cl" + (off ? " off" : ""), onclick: () => { if (off) return toast(name === "전체전화" ? "아직 들어온 가족이 없어요." : name + "님은 아직 앱에 안 들어왔어요."); $(".sheetbg")?.remove(); go(); } }, av, h("div", { className: "t" }, name, s && h("small", {}, s)), h("span", { className: "cg" }, icon(kind)));
   const who = cfg.family.map((name, i) => S.members.find(m => m.login === loginId(i)) || { id: "", name, login: loginId(i) }).filter(m => m.id !== S.me.id);
-  sheet(h("h2", {}, "음성통화"), ...who.map(m => { const a = avatar(null, m), on = m.id && online(m.id); a.classList.add("lamp", on ? "on" : "off"); return row(a, m.name, on ? "접속 중" : "", () => Call.start(dm(m.id)), !m.id); }),
-    row(null, "전체전화", who.map(m => m.name).join(", "), () => Call.start(FAMILY), S.members.length < 2));
+  const tab = (t, v) => h("button", { className: v === vid ? "on" : "", "aria-pressed": v === vid, onclick: () => { if (v !== vid) { $(".sheetbg")?.remove(); callMenu(v); } } }, t);
+  sheet(h("h2", {}, "전화하기"), h("div", { className: "etab" }, tab("음성통화", false), tab("영상통화", true)), ...who.map(m => { const a = avatar(null, m), on = m.id && online(m.id); a.classList.add("lamp", on ? "on" : "off"); return row(a, m.name, on ? "접속 중" : "", () => Call.start(dm(m.id), vid), !m.id); }),
+    row(null, "전체전화", who.map(m => m.name).join(", "), () => Call.start(FAMILY, vid), S.members.length < 2));
 }
 function menList() { // 헌이네톡방에서 @ 를 치면 가족 이름을 보여 준다
   const L = $(".mens"), b = $("#msg"); if (!L || !b) return; const q = S.chat === FAMILY && /(?:^|\s)@([^\s@]*)$/.exec(b.value.slice(0, b.selectionStart));
@@ -368,7 +370,7 @@ const span = s => { const H = Math.floor(s / 3600), M = Math.floor(s % 3600 / 60
 function arrow() { const d = document.createElement("i"); d.className = "arw"; d.setAttribute("role", "img"); d.setAttribute("aria-label", "에서"); d.innerHTML = '<svg viewBox="0 3 52 26"><path d="M3 19c5-6 10-6 14-1s9 5 13 0 8-5 16-2"/><path d="M40.500 9.500l6.500 6.700-8.500 3.800"/></svg>'; return d; }
 function callNote(m) { // 규진 → 효정 보이스톡 30분
   const to = m.meta.to ? member(m.meta.to)?.name || "나간 가족" : m.chat === FAMILY ? "모두" : member(m.chat.split("_").find(i => i !== m.author))?.name || "나간 가족";
-  return h("div", { className: "bub" }, h("div", { className: "cn" }, h("b", {}, member(m.author)?.name || "나간 가족"), arrow(), h("b", {}, to)), h("div", { className: "cd" }, icon("phone"), "보이스톡 " + (m.meta.dur ? span(m.meta.dur) : "부재중")));
+  return h("div", { className: "bub" }, h("div", { className: "cn" }, h("b", {}, member(m.author)?.name || "나간 가족"), arrow(), h("b", {}, to)), h("div", { className: "cd" }, icon(m.meta.vid ? "video" : "phone"), (m.meta.vid ? "영상통화 " : "보이스톡 ") + (m.meta.dur ? span(m.meta.dur) : "부재중")));
 }
 function bubble(m, first, r, last) {
   const mine = m.author === S.me.id, a = member(m.author), pic = m.kind === "image" || m.kind === "video", n = left(m);
@@ -510,7 +512,7 @@ function askDel(m) {
 }
 function msgMenu(m) {
   if (m.state === "sending") return;
-  if (m.kind === "call") return sheet(m.author === S.me.id && item("trash", "삭제", () => askDel(m), true), item("phone", "전화 걸기", () => { const o = m.chat !== FAMILY ? other(m.chat)?.id : m.author === S.me.id ? m.meta.to : m.meta.to === S.me.id ? m.author : null; o && member(o) ? Call.start(dm(o)) : callMenu(); }));
+  if (m.kind === "call") return sheet(m.author === S.me.id && item("trash", "삭제", () => askDel(m), true), ...[["phone", "음성통화 걸기", false], ["video", "영상통화 걸기", true]].map(([i, t, v]) => item(i, t, () => { const o = m.chat !== FAMILY ? other(m.chat)?.id : m.author === S.me.id ? m.meta.to : m.meta.to === S.me.id ? m.author : null; o && member(o) ? Call.start(dm(o), v) : callMenu(v); })));
   if (m.state === "fail") return sheet(item("send", "다시 보내기", () => resend(m)), item("trash", "지우기", () => drop(m.id), true));
   sheet(
     m.author === S.me.id && capOf(m) && item("pen", "수정", () => startEdit(m)),
@@ -649,7 +651,7 @@ const Call = {
   // 이 방에서 통화 중인 사람들
   peers(c, id) { return (S.pres.get(c) || []).filter(p => p.call && p.sid !== SID && (!id || p.call.id === id)); },
   active(c) { return this.cur?.chat === c || this.peers(c).length > 0; },
-  async start(c) { if (c !== FAMILY && (!other(c) || c === S.me.id + "_" + S.me.id)) return; /* 나에게 거는 전화는 아무 반응 없이 */ if (this.cur) return this.show(true); if (this.peers(c).length) return this.join(c); if (c !== FAMILY && talking(other(c).id)) return toast(other(c).name + "님은 지금 통화 중이에요. 조금 뒤에 걸어 주세요."); await this.enter(c, { id: uuid(), at: Date.now(), by: S.me.id }); if (this.cur) fn("ring", { chat: c }).catch(() => { }); },
+  async start(c, vid) { if (c !== FAMILY && (!other(c) || c === S.me.id + "_" + S.me.id)) return; /* 나에게 거는 전화는 아무 반응 없이 */ if (this.cur) return this.show(true); if (this.peers(c).length) return this.join(c); if (c !== FAMILY && talking(other(c).id)) return toast(other(c).name + "님은 지금 통화 중이에요. 조금 뒤에 걸어 주세요."); await this.enter(c, { id: uuid(), at: Date.now(), by: S.me.id, vid }); if (this.cur) fn("ring", { chat: c, ...(vid ? { vid: 1 } : {}) }).catch(() => { }); },
   async join(c) { const p = this.peers(c)[0]; if (!p) return toast("이미 끝난 통화예요."); if (this.cur) await this.leave(); await this.enter(c, p.call); },
   async enter(c, info) {
     if (this.busy) return; this.busy = true; this.stopRing(); audio();
@@ -657,20 +659,20 @@ const Call = {
       let mic; try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
       catch { return toast("마이크를 켤 수 없어요. 폰 설정에서 이 앱의 마이크를 허용해 주세요."); }
       try { this.ice = (await fn("ice")).ice; } catch { this.ice = [{ urls: "stun:stun.l.google.com:19302" }]; }
-      this.cur = { chat: c, id: info.id, at: info.at, by: info.by, mic, mute: false, pcs: new Map(), since: 0, born: Date.now(), alone: 0, talk: new Set() };
+      this.cur = { chat: c, id: info.id, at: info.at, by: info.by, vid: !!info.vid, mic, mute: false, pcs: new Map(), since: 0, born: Date.now(), alone: 0, talk: new Set() };
       mic.getAudioTracks()[0].onended = () => this.cur?.mic === mic && toast("마이크가 끊겼어요.");
       AN?.callStart(callTitle(c, this.cur?.by)); track(c); this.show(true); headSub(); renderList();
       this.timer = setInterval(() => this.tick(), 250); try { this.wl = await navigator.wakeLock?.request("screen"); } catch { }
       for (const s of this.early.splice(0)) if (s.p.call === info.id && Date.now() - s.t < 15000) this.signal(c, s.p);
-      this.presence(c);
+      this.presence(c); if (info.vid) Cam.set(true); // 카메라를 기다리지 않고 소리부터 잇는다
     } finally { this.busy = false; }
   },
   pc(p) {
     const k = this.cur; let x = k.pcs.get(p.sid); if (x) return x;
     const pc = new RTCPeerConnection({ iceServers: this.ice }); x = { pc, sid: p.sid, uid: p.uid, cand: [], ok: false, born: Date.now(), tries: 0 }; k.pcs.set(p.sid, x);
-    for (const t of k.mic.getTracks()) pc.addTrack(t, k.mic);
+    for (const t of k.mic.getTracks()) pc.addTrack(t, k.mic); if (SID < p.sid) Cam.seat(x);
     pc.onicecandidate = e => e.candidate && this.send(p.sid, { cand: e.candidate.toJSON() });
-    pc.ontrack = e => { const st = e.streams[0] || new MediaStream([e.track]); x.audio = h("audio", { autoplay: true, srcObject: st }); x.audio.play().catch(() => addEventListener("pointerdown", () => x.audio.play(), { once: true })); x.meter = this.meter(st); };
+    pc.ontrack = e => { if (e.track.kind === "video") return Cam.got(x, e.track); const st = e.streams[0] || new MediaStream([e.track]); x.audio = h("audio", { autoplay: true, srcObject: st }); x.audio.play().catch(() => addEventListener("pointerdown", () => x.audio.play(), { once: true })); x.meter = this.meter(st); };
     pc.onconnectionstatechange = () => {
       const s = pc.connectionState; x.ok = s === "connected"; if (x.ok) { x.tries = 0; x.lost = 0; if (!k.since) k.since = Date.now(); this.stopRing(); } else if (s === "disconnected" || s === "failed") x.lost ||= Date.now(); this.draw();
     };
@@ -691,11 +693,11 @@ const Call = {
     if (x && p.sdp?.type === "offer" && p.fresh && x.pc.remoteDescription) { this.cut(x); x = null; }
     x ||= this.pc({ sid: p.from, uid: p.uid });
     x.q = (x.q || Promise.resolve()).then(async () => {
-      if (p.sdp) { await x.pc.setRemoteDescription(p.sdp); if (p.sdp.type === "offer") { await x.pc.setLocalDescription(await x.pc.createAnswer()); this.send(p.from, { sdp: x.pc.localDescription.toJSON() }); } for (const i of x.cand.splice(0)) await x.pc.addIceCandidate(i); }
+      if (p.sdp) { await x.pc.setRemoteDescription(p.sdp); if (p.sdp.type === "offer") { Cam.hook(x); await x.pc.setLocalDescription(await x.pc.createAnswer()); this.send(p.from, { sdp: x.pc.localDescription.toJSON() }); } for (const i of x.cand.splice(0)) await x.pc.addIceCandidate(i); }
       else if (p.cand) { if (x.pc.remoteDescription) await x.pc.addIceCandidate(p.cand); else x.cand.push(p.cand); }
     }).catch(() => { });
   },
-  cut(x) { x.pc.onconnectionstatechange = null; x.pc.close(); if (x.audio) x.audio.srcObject = null; this.cur?.pcs.delete(x.sid); },
+  cut(x) { x.pc.onconnectionstatechange = null; x.pc.close(); if (x.audio) x.audio.srcObject = null; if (x.vid) x.vid.srcObject = null; this.cur?.pcs.delete(x.sid); },
   presence(c) {
     const k = this.cur;
     if (k?.chat === c) {
@@ -726,9 +728,9 @@ const Call = {
   },
   async leave(msg) {
     const k = this.cur; if (!k) return; const left = this.peers(k.chat, k.id).length;
-    this.cur = null; RB.stop(); AN?.callEnd(); if (!left) fn("unring", { chat: k.chat }).catch(() => { }); clearInterval(this.timer); this.wl?.release().catch(() => { }); for (const x of k.pcs.values()) { x.pc.onconnectionstatechange = null; x.pc.close(); if (x.audio) x.audio.srcObject = null; }
-    k.mic.getTracks().forEach(t => t.stop()); this.dismissed.add(k.id); track(k.chat); $(".phone")?.remove(); $(".callbar").hidden = true; headSub(); renderList(); if (msg) toast(msg);
-    if (!left) await sb.from("messages").insert({ id: k.id, chat: FAMILY, kind: "call", meta: { by: k.by, ...(k.chat === FAMILY ? {} : { to: k.chat.split("_").find(i => i !== k.by) }), dur: k.since ? Math.max(1, Math.round(((k.alone || Date.now()) - k.since) / 1000)) : 0 } });
+    this.cur = null; RB.stop(); AN?.callEnd(); if (!left) fn("unring", { chat: k.chat }).catch(() => { }); clearInterval(this.timer); this.wl?.release().catch(() => { }); Cam.shut(k); for (const x of k.pcs.values()) { x.pc.onconnectionstatechange = null; x.pc.close(); if (x.audio) x.audio.srcObject = null; if (x.vid) x.vid.srcObject = null; }
+    k.mic.getTracks().forEach(t => t.stop()); this.dismissed.add(k.id); track(k.chat); $(".phone")?.remove(); $(".callbar").hidden = true; headSub(); renderList(); if (msg) toast(msg); Rest.at = 0; Rest.wake();
+    if (!left) await sb.from("messages").insert({ id: k.id, chat: FAMILY, kind: "call", meta: { by: k.by, ...(k.chat === FAMILY ? {} : { to: k.chat.split("_").find(i => i !== k.by) }), ...(k.vid || k.saw ? { vid: 1 } : {}), dur: k.since ? Math.max(1, Math.round(((k.alone || Date.now()) - k.since) / 1000)) : 0 } });
   },
   decline() { const r = this.ringing; if (!r) return; this.dismissed.add(r.id); S.chans.get(r.chat).send({ type: "broadcast", event: "decline", payload: { call: r.id, uid: S.me.id } }); this.stopRing(); },
   declined(c, p) { if (p.uid === S.me.id) { this.dismissed.add(p.call); if (this.ringing?.id === p.call) this.stopRing(); } else if (this.cur?.id === p.call && c !== FAMILY && !this.cur.since) this.leave("지금 받을 수 없대요."); },
@@ -737,22 +739,28 @@ const Call = {
     if (N.sound && AN?.playSound && !document.hidden) AN.playSound("call");
     const go = () => { if (AN && document.hidden) return; if (N.sound && !AN?.playSound) tone(660, 0, .35, .2), tone(830, .4, .35, .2), tone(660, .8, .35, .2); if (N.vib) navigator.vibrate?.([500, 250, 500]); }; go(); this.ringT = setInterval(go, 2200); this.ringEnd = setTimeout(() => { this.dismissed.add(p.call.id); this.stopRing(); }, Math.max(3000, 60000 - (Date.now() - p.call.at)));
     // 화면 전체에 크게 띄운다
-    $(".callin")?.remove(); $(".note")?.remove(); document.activeElement?.blur?.(); document.body.append(h("div", { className: "ov phone callin", role: "alertdialog", "aria-label": "걸려 온 통화" }, twinkle(), avatar(null, m), h("div", { className: "t" }, callTitle(c, m?.id)), h("p", { className: "s" }, "전화가 왔어요"), h("div", { className: "sp" }),
-      h("div", { className: "ctl" }, h("div", {}, h("button", { className: "cb r", "aria-label": "거절", onclick: () => this.decline() }, icon("phone")), "거절"), h("div", {}, h("button", { className: "cb g", "aria-label": "받기", onclick: () => this.join(c) }, icon("phone")), "받기"))));
+    $(".callin")?.remove(); $(".note")?.remove(); document.activeElement?.blur?.(); document.body.append(h("div", { className: "ov phone callin", role: "alertdialog", "aria-label": "걸려 온 통화" }, twinkle(), avatar(null, m), h("div", { className: "t" }, callTitle(c, m?.id)), h("p", { className: "s" }, p.call.vid ? "영상통화가 왔어요" : "전화가 왔어요"), h("div", { className: "sp" }),
+      h("div", { className: "ctl" }, h("div", {}, h("button", { className: "cb r", "aria-label": "거절", onclick: () => this.decline() }, icon("phone")), "거절"), h("div", {}, h("button", { className: "cb g", "aria-label": "받기", onclick: () => this.join(c) }, icon(p.call.vid ? "video" : "phone")), "받기"))));
   },
   stopRing() { if (!this.ringing) return; AN?.stopRing(); AN?.stopSound?.(); clearInterval(this.ringT); clearTimeout(this.ringEnd); this.ringing = null; navigator.vibrate?.(0); $(".callin")?.remove(); },
   show(on) { this.open = on; $(".phone")?.remove(); if (on) document.body.append(h("div", { className: "ov phone", role: "dialog", "aria-label": "통화" })); this.sig = ""; this.draw(); },
   draw() {
     const k = this.cur; if (!k) return; const ppl = this.peers(k.chat, k.id), time = k.since ? mmss((Date.now() - k.since) / 1000) : ppl.length ? "연결 중…" : "거는 중…";
     const B = $(".callbar"); B.hidden = this.open; B.textContent = `${callTitle(k.chat, k.by)} · ${time} · 눌러서 돌아가기`; if (!this.open) return;
-    const P = $(".phone"); if (!P) return; const talk = new Set((k.talkS || "").split(","));
-    const sig = JSON.stringify([ppl.map(p => [p.sid, p.call.mute, k.pcs.get(p.sid)?.ok]), k.mute, k.loud, !!k.since]);
+    const P = $(".phone"); if (!P) return; const talk = new Set((k.talkS || "").split(",")), L = Cam.list(k, ppl);
+    const sig = JSON.stringify([ppl.map(p => [p.sid, p.call.mute, p.call.cam, k.pcs.get(p.sid)?.ok]), k.mute, k.loud, !!k.since, L?.map(t => [t.id, !!t.v, t.wait]), k.side]);
     if (sig !== this.sig) {
       this.sig = sig; const face = (m, s, sid, w) => h("div", { className: "face" + (w ? " w" : ""), "data-s": sid }, avatar(null, m), m?.name || "", h("small", {}, s));
       const invited = (k.chat === FAMILY ? S.members : [other(k.chat)]).filter(m => m && m.id !== S.me.id && !ppl.some(p => p.uid === m.id));
-      P.replaceChildren(k.since ? "" : twinkle(), h("div", { style: { display: "flex" } }, ib("down", "작게 보기", () => this.show(false))), h("div", { className: "t" }, callTitle(k.chat, k.by)), h("p", { className: "s", id: "ct" }),
+      const b = (i, label, name, on, go, cls = "") => h("div", {}, h("button", { className: "cb" + cls + (on ? " on" : ""), "aria-label": name, "aria-pressed": !!on, onclick: go }, icon(i)), label);
+      Cam.draw(P, L); if (L) Snow.stop(); for (const x of [...k.pcs.values()]) Cam.limit(k, x);
+      for (const e of [...P.children]) if (!e.classList.contains("vids")) e.remove();
+      P.append(k.since || L ? "" : twinkle(), h("div", { className: "ptop" }, ib("down", "작게 보기", () => this.show(false))), h("div", { className: "t" }, callTitle(k.chat, k.by)), h("p", { className: "s", id: "ct" }), L ? h("div", { className: "sp" }) :
         h("div", { className: "faces" }, ...S.members.flatMap(m => m.id === S.me.id ? [face(m, k.mute ? "음소거" : "나", "me")] : invited.includes(m) ? [face(m, "대기", "", true)] : ppl.filter(p => p.uid === m.id).map(p => face(m, !k.pcs.get(p.sid)?.ok ? "연결 중…" : p.call.mute ? "음소거" : "", p.sid)))),
-        h("div", { className: "ctl" }, h("div", {}, h("button", { className: "cb" + (k.mute ? " on" : ""), "aria-label": "음소거", "aria-pressed": k.mute, onclick: () => { k.mute = !k.mute; k.mic.getAudioTracks().forEach(t => t.enabled = !k.mute); track(k.chat); this.draw(); } }, icon("mic")), k.mute ? "소리 켜기" : "음소거"), AN && h("div", {}, h("button", { className: "cb" + (k.loud ? " on" : ""), "aria-label": "스피커", "aria-pressed": !!k.loud, onclick: () => { k.loud = !k.loud; AN.speaker(k.loud); this.draw(); } }, icon("loud")), "스피커"), h("div", {}, h("button", { className: "cb r", "aria-label": "끊기", onclick: () => this.leave() }, icon("phone")), "끊기")));
+        h("div", { className: "ctl" }, b("mic", k.mute ? "소리 켜기" : "음소거", "음소거", k.mute, () => { k.mute = !k.mute; k.mic.getAudioTracks().forEach(t => t.enabled = !k.mute); track(k.chat); this.draw(); }), AN && b("loud", "스피커", "스피커", k.loud, () => { k.loud = !k.loud; AN.speaker(k.loud); this.draw(); }),
+          b("video", L ? "카메라" : "영상", k.cam ? "카메라 끄기" : "카메라 켜기", !!k.cam, () => { k.back = false; Cam.set(!k.cam); }), k.cam && b("flip", "앞뒤", "앞뒤 카메라 바꾸기", false, () => Cam.flip()), b("phone", "끊기", "끊기", false, () => this.leave(), " r")));
+      for (const p of ppl) if (k.cam && p.call.cam === undefined && !k.old) { k.old = true; toast((member(p.uid)?.name || "상대") + "님이 앱을 업데이트해야 영상이 보여요."); } // 영상통화가 없던 옛 버전
+      for (const p of ppl) if (p.call.cam && !k.cam && !k.vid && !k.told) { k.told = true; toast((member(p.uid)?.name || "상대") + "님이 영상을 켰어요. '카메라'를 누르면 내 얼굴도 보여요."); }
     }
     $("#ct").textContent = time; P.querySelectorAll(".face").forEach(f => f.firstChild.classList.toggle("talk", talk.has(f.dataset.s || f.getAttribute("data-s"))));
   },
@@ -1008,7 +1016,7 @@ const Snow = {
   on() { return ls.get("a-snow") !== "off"; },
   set(v) { ls.set("a-snow", v ? "on" : "off"); this.start(); },
   stop() { clearTimeout(this.t); cancelAnimationFrame(this.raf); this.t = this.raf = 0; },
-  run() { if (this.step && !this.t && !this.raf) { this.last = 0; this.raf = requestAnimationFrame(this.step); } },
+  run() { if (!$(".phone.vid") && this.step && !this.t && !this.raf) { this.last = 0; this.raf = requestAnimationFrame(this.step); } },
   start() {
     this.stop(); this.step = null; $(".snow")?.remove(); if (!this.on() || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
     const c = h("canvas", { className: "snow", "aria-hidden": "true" }), g = c.getContext("2d"); document.body.append(c); let W, H, D, seen = 0, dark, box; this.last = 0;

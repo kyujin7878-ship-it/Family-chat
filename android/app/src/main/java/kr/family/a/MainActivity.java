@@ -87,7 +87,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int q, int r, Intent d) {
         if (q == 4 || q == 5) { if (r != RESULT_OK || d == null) return; boolean call = q == 5; Uri u = d.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI), def = call ? Settings.System.DEFAULT_RINGTONE_URI : Settings.System.DEFAULT_NOTIFICATION_URI;
-            App.prefs(this).edit().putString(call ? "snd_call" : "snd_msg", u == null ? "none" : u.equals(def) ? "" : u.toString()).commit(); App.channel(this, call); js("window.onNative&&onNative()"); return; }
+            App.setSound(this, call, u == null ? "none" : u.equals(def) ? "phone" : u.toString()); js("window.onNative&&onNative()"); return; }
         if (q != 3 || pick == null) return; Uri[] o = null;
         if (r == RESULT_OK && d != null) { if (d.getClipData() != null) { o = new Uri[d.getClipData().getItemCount()]; for (int i = 0; i < o.length; i++) o[i] = d.getClipData().getItemAt(i).getUri(); } else if (d.getData() != null) o = new Uri[]{d.getData()}; }
         pick.onReceiveValue(o); pick = null;
@@ -132,9 +132,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void setNotice(String j) { try { org.json.JSONObject o = new org.json.JSONObject(j); App.prefs(MainActivity.this).edit().putBoolean("sound", o.optBoolean("sound", true)).putBoolean("vib", o.optBoolean("vib", true)).putBoolean("popup", o.optBoolean("popup", true)).putString("show", o.optString("show", "all")).putInt("color", color(o.optString("color"))).commit(); App.channel(MainActivity.this, false); App.channel(MainActivity.this, true); } catch (org.json.JSONException e) { /* 잘못된 값은 무시 */ } }
         private int color(String s) { try { return Color.parseColor(s); } catch (RuntimeException e) { return 0xFFC43D75; } }
         @JavascriptInterface public String soundName(String kind) {
-            String v = App.prefs(MainActivity.this).getString("snd_" + ("call".equals(kind) ? "call" : "msg"), ""); if (v.isEmpty()) return "휴대폰 기본"; if (v.equals("none")) return "소리 없음";
+            String v = App.soundId(MainActivity.this, "call".equals(kind)); if (v.equals("phone")) return "휴대폰 기본"; if (v.equals("none")) return "소리 없음"; if (v.startsWith("app:")) return new String[]{"도헌이톡", "딩동댕 도헌이톡", "도헌이 왔어요"}[Math.max(0, Math.min(2, v.charAt(4) - '1'))];
             try { Ringtone r = RingtoneManager.getRingtone(MainActivity.this, Uri.parse(v)); return r == null ? "휴대폰 기본" : r.getTitle(MainActivity.this); } catch (RuntimeException e) { return "직접 고른 소리"; }
         }
+        @JavascriptInterface public String soundId(String kind) { return App.soundId(MainActivity.this, "call".equals(kind)); }
+        @JavascriptInterface public void setSound(String kind, String v) { if (v != null && v.matches("app:[1-3]|phone|none")) App.setSound(MainActivity.this, "call".equals(kind), v); }
         @JavascriptInterface public void pickSound(String kind) { runOnUiThread(() -> { boolean call = "call".equals(kind); Uri def = call ? Settings.System.DEFAULT_RINGTONE_URI : Settings.System.DEFAULT_NOTIFICATION_URI;
             Intent i = new Intent(RingtoneManager.ACTION_RINGTONE_PICKER).putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, call ? RingtoneManager.TYPE_RINGTONE : RingtoneManager.TYPE_NOTIFICATION).putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, call ? "전화 벨소리" : "알림음").putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true).putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true).putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, def).putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, App.sound(MainActivity.this, call));
             try { startActivityForResult(i, call ? 5 : 4); } catch (ActivityNotFoundException e) { js("toast('이 폰에서는 소리를 고를 수 없어요.')"); } }); }

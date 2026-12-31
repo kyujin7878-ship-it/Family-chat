@@ -56,10 +56,12 @@ public class MainActivity extends Activity {
             @Override public boolean onRenderProcessGone(WebView w, RenderProcessGoneDetail d) { recreate(); return true; }
         });
         web.setWebChromeClient(new WebChromeClient() {
-            @Override public void onPermissionRequest(PermissionRequest r) {
-                if (!ours(Uri.parse(BuildConfig.HOME)) || !Uri.parse(BuildConfig.HOME).getHost().equals(r.getOrigin().getHost()) || !Arrays.equals(r.getResources(), new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE})) { r.deny(); return; }
-                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) r.grant(r.getResources()); else { mic = r; requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 2); }
+            @Override public void onPermissionRequest(PermissionRequest r) { // 마이크와 카메라는 하나씩 묻는다
+                String[] a = r.getResources(); String need = a.length != 1 ? null : a[0].equals(PermissionRequest.RESOURCE_AUDIO_CAPTURE) ? Manifest.permission.RECORD_AUDIO : a[0].equals(PermissionRequest.RESOURCE_VIDEO_CAPTURE) ? Manifest.permission.CAMERA : null;
+                if (need == null || !ours(Uri.parse(BuildConfig.HOME)) || !Uri.parse(BuildConfig.HOME).getHost().equals(r.getOrigin().getHost())) { r.deny(); return; }
+                if (checkSelfPermission(need) == PackageManager.PERMISSION_GRANTED) r.grant(a); else { if (mic != null) mic.deny(); mic = r; requestPermissions(new String[]{need}, 2); }
             }
+            @Override public void onPermissionRequestCanceled(PermissionRequest r) { if (mic == r) mic = null; }
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> c, FileChooserParams p) {
                 if (pick != null) pick.onReceiveValue(null); pick = c;
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true); String[] t = p.getAcceptTypes();

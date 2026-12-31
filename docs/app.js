@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "2.03";
+const VERSION = "2.04";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -505,18 +505,19 @@ function sheet(...kids) { $(".sheetbg")?.remove(); const o = h("div", { classNam
   let fresh = false; o.addEventListener("pointerdown", () => { fresh = true; }, true); o.addEventListener("click", e => { if (!fresh && e.detail) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   document.body.append(o); return o; }
 const item = (i, t, on, red) => h("button", { className: "it" + (red ? " red" : ""), onclick: () => { $(".sheetbg")?.remove(); on(); } }, icon(i), t);
+const LATE = "하루가 지나 삭제할 수 없어요", delRow = m => m.author !== S.me.id ? null : Box.of(m) || Date.parse(m.created_at) > Date.now() - 864e5 ? item("trash", "삭제", () => askDel(m), true) : h("p", { className: "it nodel" }, icon("trash"), LATE); // 카톡처럼 24시간 안에만. 서버용 규칙은 server/14_delete_day.sql
 function askDel(m) {
   ask(m.kind === "call" ? "전화 기록을 삭제할까요?" : "모두에게서 삭제할까요?", "가족 모두의 대화에서 사라지고 되돌릴 수 없어요.", "삭제", async () => {
-    const { data, error } = await sb.from("messages").delete().eq("id", m.id).select("id"); if (error || !data?.length) return toast("삭제하지 못했어요."); drop(m.id); if (m.path) sb.storage.from("media").remove(Array.from({ length: partsOf(m) }, (_, i) => partPath(m.path, i)));
+    const { data, error } = await sb.from("messages").delete().eq("id", m.id).select("id"); if (error || !data?.length) return toast(error || Box.of(m) ? "삭제하지 못했어요." : LATE + "."); drop(m.id); if (m.path) sb.storage.from("media").remove(Array.from({ length: partsOf(m) }, (_, i) => partPath(m.path, i)));
   });
 }
 function msgMenu(m) {
   if (m.state === "sending") return;
-  if (m.kind === "call") return sheet(m.author === S.me.id && item("trash", "삭제", () => askDel(m), true), ...[["phone", "음성통화 걸기", false], ["video", "영상통화 걸기", true]].map(([i, t, v]) => item(i, t, () => { const o = m.chat !== FAMILY ? other(m.chat)?.id : m.author === S.me.id ? m.meta.to : m.meta.to === S.me.id ? m.author : null; o && member(o) ? Call.start(dm(o), v) : callMenu(v); })));
+  if (m.kind === "call") return sheet(delRow(m), ...[["phone", "음성통화 걸기", false], ["video", "영상통화 걸기", true]].map(([i, t, v]) => item(i, t, () => { const o = m.chat !== FAMILY ? other(m.chat)?.id : m.author === S.me.id ? m.meta.to : m.meta.to === S.me.id ? m.author : null; o && member(o) ? Call.start(dm(o), v) : callMenu(v); })));
   if (m.state === "fail") return sheet(item("send", "다시 보내기", () => resend(m)), item("trash", "지우기", () => drop(m.id), true));
   sheet(
     m.author === S.me.id && capOf(m) && item("pen", "수정", () => startEdit(m)),
-    m.author === S.me.id && item("trash", "삭제", () => askDel(m), true),
+    delRow(m),
     item("reply", "답장", () => { if (S.edit) endEdit(); S.reply = m; replyBar(); $("#msg").focus(); }),
     m.chat === FAMILY && m.author !== S.me.id && member(m.author) && item("user", "멘션", () => mention(member(m.author).name)),
     (m.kind === "image" || m.kind === "video") && item("save", album(m) ? `사진 ${album(m).length}장 모두 저장` : "저장", () => save(m)),
@@ -563,7 +564,7 @@ function sendText() {
 async function push(m) {
   try {
     if (m.file) await uploadMedia(m);
-    const { data, error } = await sb.from("messages").insert({ id: m.id, chat: m.chat, kind: m.kind === "video" ? "video" : "text", body: await Crypt.sealJson(m.chat, { k: m.kind, b: m.body, m: m.meta }, aad(m)), path: m.path, reply_to: m.reply_to }).select().single();
+    const { data, error } = await sb.from("messages").insert({ id: m.id, chat: m.chat, kind: m.kind === "video" ? "video" : "text", body: await Crypt.sealJson(m.chat, { k: m.kind, b: m.body, m: m.meta }, aad(m)), path: m.path, reply_to: m.reply_to, ...(m.meta.bd ? { meta: { bd: 1 } } : {}) }).select().single();
     if (error && error.code !== "23505") throw error;
     if (data) merge(m.chat, await dec([data])); else syncSoon();
     fn("push", { id: m.id }).catch(() => { });
@@ -636,12 +637,19 @@ async function uploadMedia(m) {
 let AC; const audio = () => { try { AC ||= new AudioContext(); if (AC.state === "suspended") AC.resume(); } catch { } return AC; };
 addEventListener("pointerdown", audio, { passive: true });
 function tone(f, at, len, vol = .14) { const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + at; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(a.destination); o.start(t); o.stop(t + len); }
-// 전화를 거는 동안 나는 오르골 소리. 3초마다 두 가락을 번갈아 들려주고, 상대가 받으면 바로 멎는다
+// 전화를 거는 동안 나는 소리. 설정에서 고른 곡을 되풀이한다. 오르골은 직접 만들어 내는 소리로, 3초마다 두 가락을 번갈아 들려주고, 상대가 받으면 바로 멎는다
 const TUNE = [[659.25, 783.99, 1046.5, 987.77, 783.99, 880], [587.33, 783.99, 987.77, 880, 783.99, 523.25]], RB = {
-  out: null, next: 0, n: 0,
-  play() { const a = audio(); if (!a) return; if (!this.out) { this.out = a.createGain(); this.out.connect(a.destination); this.next = Date.now() + 100; this.n = 0; } if (Date.now() < this.next - 400) return; const at = Math.max(0, this.next - Date.now()) / 1000; TUNE[this.n++ % 2].forEach((f, i) => this.note(a, f, a.currentTime + at + i * .26, i % 3 ? .09 : .1)); this.next = Math.max(this.next, Date.now()) + 3000; },
+  out: null, next: 0, n: 0, box: false, all: [["harp", "별빛 하프", "call1.mp3"], ["piano", "달빛 피아노", "call2.mp3"], ["box", "오르골"]], buf: {},
+  id() { const v = ls.get("a-rb"); return this.all.some(x => x[0] === v) ? v : "harp"; }, name() { return this.all.find(x => x[0] === this.id())[1]; },
+  load(f) { return this.buf[f] ||= fetch(f).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => audio().decodeAudioData(b)).catch(e => { delete this.buf[f]; throw e; }); },
+  play() {
+    const a = audio(), f = this.all.find(x => x[0] === this.id())[2]; if (!a) return; if (this.out && !this.box) return; if (this.out || !f) return this.bell(a);
+    const o = this.out = a.createGain(); this.box = false; o.gain.value = .6; o.connect(a.destination);
+    this.load(f).then(b => { if (this.out !== o) return; const s = a.createBufferSource(); s.buffer = b; s.loop = true; s.connect(o); s.start(); o.src = s; }).catch(() => { if (this.out === o) { o.disconnect(); this.out = null; this.bell(a); } });
+  },
+  bell(a) { this.box = true; if (!this.out) { this.out = a.createGain(); this.out.connect(a.destination); this.next = Date.now() + 100; this.n = 0; } if (Date.now() < this.next - 400) return; const at = Math.max(0, this.next - Date.now()) / 1000; TUNE[this.n++ % 2].forEach((f, i) => this.note(a, f, a.currentTime + at + i * .26, i % 3 ? .09 : .1)); this.next = Math.max(this.next, Date.now()) + 3000; },
   note(a, f, t, vol) { for (const [m, v, d] of [[1, 1, 4.2], [2, .35, 7], [3.01, .18, 11], [5.4, .06, 22]]) { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * v, t + .004); g.gain.setTargetAtTime(0, t + .004, 1 / d); o.connect(g).connect(this.out); o.start(t); o.stop(t + 1.1); } },
-  stop() { const o = this.out; if (!o) return; this.out = null; o.gain.setTargetAtTime(0, AC.currentTime, .03); setTimeout(() => o.disconnect(), 300); },
+  stop() { const o = this.out; if (!o) return; this.out = null; o.gain.setTargetAtTime(0, AC.currentTime, .03); setTimeout(() => { try { o.src?.stop(); } catch { } o.disconnect(); }, 300); },
 };
 const ding = () => { if (AN?.playSound) return AN.playSound("msg"); tone(880, 0, .16); tone(1180, .11, .25); };
 
@@ -854,6 +862,7 @@ async function settings() {
   document.body.append(h("div", { className: "ov set" }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }), h("h1", {}, "설정")), P));
   const opt = (t, s, on, r) => h(on ? "button" : "div", { className: "opt", onclick: on }, h("div", { className: "t" }, t, s && h("small", {}, s)), r);
   const pic = opt("내 프로필", "프로필 사진, 배경, 한마디", () => profile(S.me)); pic.prepend(avatar(null, S.me));
+  P.append(h("h2", {}, "소리"), soundRow("msg", "알림음"), soundRow("call", "전화 벨소리"), soundRow("out", "발신음"));
   P.append(h("h2", {}, "나"), pic, opt("닉네임", S.me.name, () => edit("닉네임 바꾸기", S.me.name, "text", async v => { const { error } = await sb.from("members").update({ name: v.slice(0, 20) }).eq("id", S.me.id); if (error) throw new Error("바꾸지 못했어요."); await sync(); route(); })),
     opt("비밀번호 바꾸기", null, () => edit("새 비밀번호 (4자 이상)", "", "password", async v => { const p = await newPw(S.me.login, v); await fn("setpw", { pw: p }); const { error } = await sb.auth.signInWithPassword({ email: S.me.login + "@a-messenger.invalid", password: p }); if (error) throw new Error("바꿨지만 다시 로그인이 필요해요."); keep(S.me.login, p); toast("비밀번호를 바꿨어요."); })),
     opt("알림", "푸시 알림, 소리, 진동, 미리보기", () => { location.hash = "notice"; }),
@@ -864,17 +873,36 @@ async function settings() {
 }
 const page = (t, P) => document.body.append(h("div", { className: "ov set" }, h("header", {}, ib("back", "뒤로", () => { if (history.length > 1) history.back(); else location.hash = ""; }), h("h1", {}, t)), P));
 const line = (t, s, on, off) => h("button", { className: "opt" + (off ? " dimmed" : ""), onclick: on }, h("div", { className: "t" }, t, s && h("small", {}, s)));
+// 소리 고르기 세 줄. 더보기 맨 위와 알림 화면에 함께 나온다
+function soundRow(k, t) {
+  if (k === "out") return line(t, RB.name(), () => soundSheet(k, t));
+  return line(t, AN?.soundName ? AN.soundName(k) : AN ? "휴대폰 기본" : "기본 알림음", () => AN?.setSound ? soundSheet(k, t) : !AN ? toast("휴대폰 앱에서 고를 수 있어요.") : AN.pickSound ? AN.pickSound(k) : sheet(h("h2", {}, t + " 바꾸기"), h("p", {}, "새 앱에서는 여기에서 휴대폰 소리를 바로 고를 수 있어요. 새 앱을 받은 뒤 지금 앱을 지우고 설치해 주세요."), h("div", { className: "acts" }, h("button", { className: "btn", onclick: () => AN.openApk() }, "새 앱 받기"))), !N.sound);
+}
 function noticePage() {
   const P = h("div", { className: "body" }), on = allowed() && (AN ? ls.get("a-push") !== "off" : ls.get("a-push") === "on"), wait = AN && !AN.pushKey;
   const row = (t, s, v, go) => { const i = h("input", { type: "checkbox", className: "sw", role: "switch", checked: v, onchange: () => go(i.checked) }); return h("label", { className: "opt" }, h("div", { className: "t" }, t, s && h("small", {}, s)), i); };
   const sw = (k, t, s) => row(t, s, N[k], v => { setN(k, v); if (k === "sound") route(); if (k === "vib" && v) navigator.vibrate?.(120); });
-  const pick = (k, t) => line(t, AN?.soundName ? AN.soundName(k) : AN ? "휴대폰 기본" : "기본 알림음", () => !AN ? toast("휴대폰 앱에서 고를 수 있어요.") : AN.pickSound ? AN.pickSound(k) : sheet(h("h2", {}, t + " 바꾸기"), h("p", {}, "새 앱에서는 여기에서 휴대폰 소리를 바로 고를 수 있어요. 새 앱을 받은 뒤 지금 앱을 지우고 설치해 주세요."), h("div", { className: "acts" }, h("button", { className: "btn", onclick: () => AN.openApk() }, "새 앱 받기"))), !N.sound);
   page("알림", P);
   P.append(row("푸시 알림", !on ? "꺼져 있어서 메시지 알림이 하나도 안 와요" : wait ? "새 앱을 설치해야 앱을 꺼도 알림이 와요" : "", on, async v => { if (v) await notifySetup(true); else { ls.set("a-push", "off"); await pushOff(); } route(); }),
     AN?.batteryOk && !AN.batteryOk() ? line("절전에서 빼기", "켜 두지 않으면 알림이 늦거나 안 올 수 있어요. 누르면 켜요", () => AN.askBattery()) : "",
-    sw("sound", "소리"), pick("msg", "알림음"), sw("vib", "진동"), line("알림 미리보기", SHOW[N.show] + (N.popup ? "" : " · 팝업 안 띄움"), () => { location.hash = "notice-show"; }),
-    h("h2", {}, "전화"), pick("call", "전화 벨소리"),
+    sw("sound", "소리"), soundRow("msg", "알림음"), sw("vib", "진동"), line("알림 미리보기", SHOW[N.show] + (N.popup ? "" : " · 팝업 안 띄움"), () => { location.hash = "notice-show"; }),
+    h("h2", {}, "전화"), soundRow("call", "전화 벨소리"), soundRow("out", "발신음"),
     AN?.askFullScreen && AN.needFullScreen() ? line("잠긴 폰에서 큰 화면", "꺼져 있어요. 누르면 켜요", () => AN.askFullScreen()) : "", AN?.askOver && !AN.overOk() ? line("폰 쓰는 중에도 큰 화면", "꺼져 있어요. 누르고 목록에서 도헌이톡을 켜 주세요", () => AN.askOver()) : "");
+}
+const SOUNDS = {
+  msg: [["도헌이 목소리", ["app:1", "도헌이톡"], ["app:2", "딩동댕 도헌이톡"], ["app:3", "도헌이 왔어요"], ["app:4", "문자 왔어요"]], ["짧은 소리", ["app:5", "또롱"], ["app:6", "물방울"], ["app:7", "반짝"], ["app:8", "딩동"], ["app:9", "콩콩"]]],
+  call: [["도헌이톡 벨소리", ["app:1", "별빛 오르골"], ["app:2", "봄소풍"], ["app:3", "달빛 피아노"]]],
+};
+function soundSheet(k, t) { // 누르면 바로 들리고 그 소리로 바뀐다. 창은 그대로 두어 여러 개를 견주어 볼 수 있다. k: msg 알림음, call 벨소리, out 발신음
+  const out = k === "out", sets = out ? [["", ...RB.all]] : [...SOUNDS[k], ["휴대폰", ["phone", "휴대폰 기본"], ["none", "소리 없음"], ["pick", "휴대폰 소리에서 고르기"]]], all = sets.flatMap(x => x.slice(1)), box = h("div", { className: "snds" }); let end;
+  const hush = () => { clearTimeout(end); if (out) RB.stop(); else AN.stopSound(); }, tap = id => {
+    hush(); if (id === "pick") { $(".sheetbg")?.remove(); return AN.pickSound(k); }
+    if (out) { ls.set("a-rb", id); const go = () => { RB.play(); if (RB.box) end = setTimeout(go, 500); }; setTimeout(go, 40); setTimeout(() => { if (box.isConnected && RB.id() === id) hush(); }, 14000); }
+    else { AN.setSound(k, id); AN.playSound(k); if (k === "call") end = setTimeout(hush, 14000); } draw();
+  };
+  const draw = () => { const v = out ? RB.id() : AN.soundId(k), mine = !all.some(x => x[0] === v); box.replaceChildren(...sets.flatMap(([g, ...L]) => [g && h("h3", {}, g), ...L.map(([id, n]) => { const on = id === "pick" ? mine : id === v; return h("button", { className: "it", role: "radio", ariaChecked: String(on), onclick: () => tap(id) }, h("i", { className: "rd" + (on ? " on" : "") }), h("div", { className: "t" }, n, id === "pick" && mine ? h("small", {}, AN.soundName(k)) : "")); })]).filter(Boolean)); };
+  draw(); sheet(h("h2", {}, t), h("p", {}, "누르면 들리고, 바로 저장돼요."), box, h("div", { className: "acts" }, h("button", { className: "btn", onclick: () => $(".sheetbg").remove() }, "확인")));
+  const w = setInterval(() => { if (!box.isConnected) { clearInterval(w); hush(); if (["#notice", "#settings"].includes(location.hash)) { const o = $(".ov.set .body"), y = o?.scrollTop; route(); const n = $(".ov.set .body"); if (n && y) n.scrollTop = y; } } }, 200); // 어떻게 닫든 소리를 멈춘다
 }
 function showPage() { // 알림 미리보기: 내용과 팝업, 그리고 실제로 뜨는 모양
   const P = h("div", { className: "body lined" }), choose = (t, k, o) => sheet(h("h2", {}, t), ...o.map(([v, s]) => h("button", { className: "it", role: "radio", ariaChecked: String(N[k] === v), onclick: () => { $(".sheetbg").remove(); setN(k, v); route(); } }, h("i", { className: "rd" + (N[k] === v ? " on" : "") }), s)));

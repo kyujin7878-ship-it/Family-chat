@@ -26,7 +26,7 @@ noti() { adb shell dumpsys notification --noredact | grep "NotificationRecord.*p
 # 1) 권한이 없을 때: 작은 창
 adb shell appops set $P SYSTEM_ALERT_WINDOW deny; node send.js call; sleep 9; shot small; C=$(noti); echo "CALL NOTI: $C"; node send.js unring; sleep 6
 # 2) 폰을 쓰는 중 + 다른 앱 위에 표시 허용: 큰 화면
-adb shell appops set $P SYSTEM_ALERT_WINDOW allow; adb shell input keyevent HOME; sleep 2; node send.js call; sleep 9; shot using; T1=$(top); echo "BIG USING: $T1"; adb shell dumpsys media.audio_flinger >/dev/null; node send.js unring; sleep 6; T1E=$(top); echo "AFTER UNRING TOP: $T1E"; U=$(noti); echo "AFTER UNRING: $U"
+adb shell appops set $P SYSTEM_ALERT_WINDOW allow; adb shell input keyevent HOME; sleep 2; node send.js call; sleep 9; shot using; T1=$(top); echo "BIG USING: $T1"; echo "SOUND CALL: $(adb shell dumpsys notification | grep -o "NotificationChannel{mId='call_[^}]*" | tail -1 | grep -o "mSound=[^,]*") playing=$(adb shell dumpsys audio | grep "USAGE_NOTIFICATION_RINGTONE" | grep -c "state:started")"; node send.js unring; sleep 6; T1E=$(top); echo "AFTER UNRING TOP: $T1E"; U=$(noti); echo "AFTER UNRING: $U"
 # 영상통화가 오면 큰 화면에 영상통화라고 나온다
 adb shell input keyevent HOME; sleep 2; node send.js vcall; sleep 9; shot video; adb shell uiautomator dump /sdcard/v.xml >/dev/null 2>&1; V=$(adb shell cat /sdcard/v.xml | grep -c "영상통화가 왔어요"); W=$(adb shell cat /sdcard/v.xml | grep -o 'text="엄마"' | wc -l); echo "VIDEO RING: $V $W"; node send.js unvcall; sleep 6
 # 3) 잠긴 폰, 다른 앱 위에 표시 없이: 큰 화면

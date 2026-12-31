@@ -1,5 +1,5 @@
 "use strict";
-const VERSION = "2.04";
+const VERSION = "2.05";
 const COLORS = ["#c9678c", "#d58a72", "#9a78b8", "#c0739f", "#b0647a", "#8d7fb0"];
 const FAMILY = "family", MAX = 100 * 1048576, PAGE = 60;
 const $ = s => document.querySelector(s);
@@ -505,7 +505,7 @@ function sheet(...kids) { $(".sheetbg")?.remove(); const o = h("div", { classNam
   let fresh = false; o.addEventListener("pointerdown", () => { fresh = true; }, true); o.addEventListener("click", e => { if (!fresh && e.detail) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   document.body.append(o); return o; }
 const item = (i, t, on, red) => h("button", { className: "it" + (red ? " red" : ""), onclick: () => { $(".sheetbg")?.remove(); on(); } }, icon(i), t);
-const LATE = "하루가 지나 삭제할 수 없어요", delRow = m => m.author !== S.me.id ? null : Box.of(m) || Date.parse(m.created_at) > Date.now() - 864e5 ? item("trash", "삭제", () => askDel(m), true) : h("p", { className: "it nodel" }, icon("trash"), LATE); // 카톡처럼 24시간 안에만. 서버용 규칙은 server/14_delete_day.sql
+const LATE = "하루가 지나 삭제할 수 없어요", delRow = m => m.author !== S.me.id ? null : Box.of(m) || Date.parse(m.created_at) > Date.now() - 864e5 ? item("trash", "삭제", () => askDel(m), true) : h("p", { className: "it nodel" }, icon("trash"), LATE); // 카톡처럼 24시간 안에만. 서버도 같은 기준으로 막는다 (server/14_delete_day.sql)
 function askDel(m) {
   ask(m.kind === "call" ? "전화 기록을 삭제할까요?" : "모두에게서 삭제할까요?", "가족 모두의 대화에서 사라지고 되돌릴 수 없어요.", "삭제", async () => {
     const { data, error } = await sb.from("messages").delete().eq("id", m.id).select("id"); if (error || !data?.length) return toast(error || Box.of(m) ? "삭제하지 못했어요." : LATE + "."); drop(m.id); if (m.path) sb.storage.from("media").remove(Array.from({ length: partsOf(m) }, (_, i) => partPath(m.path, i)));
@@ -891,7 +891,7 @@ function noticePage() {
 }
 const SOUNDS = {
   msg: [["도헌이 목소리", ["app:1", "도헌이톡"], ["app:2", "딩동댕 도헌이톡"], ["app:3", "도헌이 왔어요"], ["app:4", "문자 왔어요"]], ["짧은 소리", ["app:5", "또롱"], ["app:6", "물방울"], ["app:7", "반짝"], ["app:8", "딩동"], ["app:9", "콩콩"]]],
-  call: [["도헌이톡 벨소리", ["app:1", "별빛 오르골"], ["app:2", "봄소풍"], ["app:3", "달빛 피아노"]]],
+  call: [...(AN?.version() >= 16 ? [["도헌이 목소리", ["app:4", "도헌이톡 오르골"], ["app:5", "도헌이톡 전화 왔어요"]]] : []), ["음악", ["app:1", "별빛 오르골"], ["app:2", "봄소풍"], ["app:3", "달빛 피아노"]]],
 };
 function soundSheet(k, t) { // 누르면 바로 들리고 그 소리로 바뀐다. 창은 그대로 두어 여러 개를 견주어 볼 수 있다. k: msg 알림음, call 벨소리, out 발신음
   const out = k === "out", sets = out ? [["", ...RB.all]] : [...SOUNDS[k], ["휴대폰", ["phone", "휴대폰 기본"], ["none", "소리 없음"], ["pick", "휴대폰 소리에서 고르기"]]], all = sets.flatMap(x => x.slice(1)), box = h("div", { className: "snds" }); let end;

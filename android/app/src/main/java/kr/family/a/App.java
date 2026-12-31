@@ -32,7 +32,7 @@ public class App extends Application {
     /** 고른 소리의 이름표. "app:1" 처럼 앱에 든 소리, "phone" 폰의 기본, "none" 없음, 그 밖에는 폰에서 고른 소리의 주소. 고르지 않았으면 메시지는 도헌이톡, 전화는 별빛 오르골 */
     static String soundId(Context c, boolean call) { String v = prefs(c).getString(call ? "snd_call" : "snd_msg", ""); return v.isEmpty() ? "app:1" : v; }
     static android.net.Uri sound(Context c, boolean call) {
-        String v = soundId(c, call); if (v.equals("none")) return null; if (v.matches("app:[1-3]")) return android.net.Uri.parse("android.resource://" + c.getPackageName() + (call ? "/raw/ring" : "/raw/doheon") + v.charAt(4));
+        String v = soundId(c, call); if (v.equals("none")) return null; if (v.matches(call ? "app:[1-3]" : "app:[1-9]")) return android.net.Uri.parse("android.resource://" + c.getPackageName() + (call ? "/raw/ring" : "/raw/doheon") + v.charAt(4));
         return v.equals("phone") ? (call ? android.provider.Settings.System.DEFAULT_RINGTONE_URI : android.provider.Settings.System.DEFAULT_NOTIFICATION_URI) : android.net.Uri.parse(v);
     }
     static void setSound(Context c, boolean call, String v) { prefs(c).edit().putString(call ? "snd_call" : "snd_msg", v).commit(); channel(c, call); }
